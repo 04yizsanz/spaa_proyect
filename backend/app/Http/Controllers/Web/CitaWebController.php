@@ -27,6 +27,9 @@ use InvalidArgumentException;
  *    cita mientras esté pendiente y cancelarla.
  *  - Recepcionista / Administrador ('citas.gestionar'): gestionan toda la agenda.
  *  - Estilista / Esteticista ('citas.ver_todas'): solo consultan la agenda.
+ *
+ * Solo se pueden asignar a una cita los empleados que prestan servicios
+ * (ver Empleado::scopeQueAtienden); Recepcionista y Administrador quedan excluidos.
  */
 class CitaWebController extends Controller
 {
@@ -180,7 +183,10 @@ class CitaWebController extends Controller
             ? Cliente::with('usuario')->get()
             : Cliente::with('usuario')->where('cliente_id', $usuario->cliente?->cliente_id ?? 0)->get();
 
-        $empleados = Empleado::where('disponibilidad', true)
+        // Solo empleados que prestan servicios y están disponibles.
+        // Al editar, se conserva el empleado ya asignado a la cita.
+        $empleados = Empleado::queAtienden()
+            ->where('disponibilidad', true)
             ->when($cita, fn ($q) => $q->orWhere('empleado_id', $cita->empleado_id))
             ->orderBy('nombre')->get();
 
@@ -229,7 +235,20 @@ class CitaWebController extends Controller
             ],
             'estado'      => ['nullable', 'in:' . implode(',', array_keys(self::ESTADOS))],
             'cliente_id'  => ['required', 'integer', 'exists:clientes,cliente_id'],
-            'empleado_id' => ['required', 'integer', 'exists:empleados,empleado_id'],
+            'empleado_id' => [
+                'required', 'integer', 'exists:empleados,empleado_id',
+                // Impide asignar la cita a quien no presta servicios,
+                // aunque se manipule el formulario.
+                function ($atributo, $valor, $falla) use ($cita): void {
+                    // Al editar, se permite conservar el empleado ya asignado.
+                    if ($cita && (int) $valor === (int) $cita->empleado_id) {
+                        return;
+                    }
+                    if (! Empleado::queAtienden()->where('empleado_id', $valor)->exists()) {
+                        $falla('El empleado seleccionado no presta servicios a clientes.');
+                    }
+                },
+            ],
             'servicio_id' => ['required', 'integer', 'exists:servicios,servicio_id'],
         ];
     }
