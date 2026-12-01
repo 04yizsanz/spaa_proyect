@@ -32,6 +32,7 @@
                     <th scope="col">Servicio</th>
                     <th scope="col" class="text-right">Cantidad</th>
                     <th scope="col" class="text-right">Precio unitario</th>
+                    <th scope="col" class="text-right">Descuento</th>
                     <th scope="col" class="text-right">Importe</th>
                 </tr></thead>
                 <tbody>
@@ -51,10 +52,20 @@
                                 @endif
                             </td>
                             <td class="text-right"><x-money :value="$linea->precio_unitario" /></td>
-                            <td class="text-right text-ink"><x-money :value="$linea->cantidad * $linea->precio_unitario" /></td>
+                            <td class="text-right">
+                                @if ($linea->descuento_porcentaje > 0)
+                                    <span class="text-success">{{ $linea->descuento_porcentaje }}%</span>
+                                    @if ($linea->promocion)<span class="block text-xs text-ink-muted">{{ $linea->promocion->titulo }}</span>@endif
+                                @else
+                                    <span class="text-ink-muted">—</span>
+                                @endif
+                            </td>
+                            <td class="text-right text-ink">
+                                <x-money :value="$linea->cantidad * round((float) $linea->precio_unitario * (100 - $linea->descuento_porcentaje) / 100, 2)" />
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="py-8 text-center text-ink-muted">La factura aún no tiene servicios.</td></tr>
+                        <tr><td colspan="5" class="py-8 text-center text-ink-muted">La factura aún no tiene servicios.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -71,7 +82,7 @@
         <x-card class="h-fit print:hidden">
             <x-slot:header>
                 <h2 class="text-lg">Agregar servicio</h2>
-                <p class="mt-1 text-sm text-ink-soft">El precio se toma del catálogo en este momento.</p>
+                <p class="mt-1 text-sm text-ink-soft">Se aplicará automáticamente la promoción vigente de cada servicio.</p>
             </x-slot:header>
             @if ($servicios->isEmpty())
                 <p class="text-sm text-ink-muted">Todos los servicios activos ya están en la factura.</p>

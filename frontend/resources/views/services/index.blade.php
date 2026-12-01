@@ -7,6 +7,9 @@
     @if ($puedeGestionar)
         <x-button :href="route('servicios.create')">Nuevo servicio</x-button>
     @endif
+        @if ($esCliente)
+            <x-button :href="route('promociones.index')" variant="secondary">Ver promociones</x-button>
+        @endif
 </x-page-header>
 
 <x-search-bar :action="route('servicios.index')" placeholder="Buscar servicio">
@@ -29,18 +32,42 @@
 @else
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         @foreach ($servicios as $servicio)
-            <a href="{{ route('servicios.show', $servicio->servicio_id) }}"
-               class="group flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md">
+            <article class="group flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md">
                 <div class="mb-3 flex items-start justify-between gap-3">
-                    <h2 class="font-sans text-base font-semibold text-ink group-hover:text-primary">{{ $servicio->nombre }}</h2>
+                    <a href="{{ route('servicios.show', $servicio->servicio_id) }}" class="font-sans text-base font-semibold text-ink group-hover:text-primary">{{ $servicio->nombre }}</a>
                     @unless ($servicio->activo) <x-status-badge :status="false" /> @endunless
                 </div>
-                <p class="mb-4 line-clamp-2 flex-1 text-sm text-ink-soft">{{ $servicio->descripcion ?: 'Sin descripción.' }}</p>
+                <a href="{{ route('servicios.show', $servicio->servicio_id) }}" class="mb-4 line-clamp-2 flex-1 text-sm text-ink-soft">{{ $servicio->descripcion ?: 'Sin descripción.' }}</a>
+                @if ($servicio->promocion_vigente)
+                    <p class="mb-2 text-xs font-semibold text-success">
+                        {{ $servicio->promocion_vigente->titulo }} · {{ $servicio->promocion_vigente->porcentaje_descuento }}% de descuento
+                    </p>
+                @endif
                 <div class="flex items-end justify-between border-t border-line pt-3">
-                    <span class="text-lg font-semibold text-ink"><x-money :value="$servicio->precio" /></span>
+                    <span class="text-lg font-semibold text-ink">
+                        @if ($servicio->promocion_vigente)
+                            <x-money :value="round((float) $servicio->precio * (100 - $servicio->promocion_vigente->porcentaje_descuento) / 100, 2)" />
+                            <span class="block text-xs font-normal text-ink-muted line-through"><x-money :value="$servicio->precio" /></span>
+                        @else
+                            <x-money :value="$servicio->precio" />
+                        @endif
+                    </span>
                     <span class="text-xs text-ink-muted">{{ $servicio->duracion_min }} min</span>
                 </div>
-            </a>
+                @if ($esCliente)
+                    @if (in_array((int) $servicio->servicio_id, $favoritosServicioIds, true))
+                        <form method="POST" action="{{ route('favoritos.servicios.destroy', $servicio->servicio_id) }}" class="mt-4">
+                            @csrf @method('DELETE')
+                            <x-button type="submit" variant="secondary" class="w-full">Quitar de favoritos</x-button>
+                        </form>
+                    @else
+                        <form method="POST" action="{{ route('favoritos.servicios.store', $servicio->servicio_id) }}" class="mt-4">
+                            @csrf
+                            <x-button type="submit" variant="secondary" class="w-full">♡ Guardar en favoritos</x-button>
+                        </form>
+                    @endif
+                @endif
+            </article>
         @endforeach
     </div>
     @if ($servicios->hasPages())

@@ -32,7 +32,7 @@ class CitaScheduleTest extends TestCase
             'nombre' => 'Prueba',
             'apellido' => 'Usuario',
             'documento' => '123456789',
-            'email' => 'prueba@example.com',
+            'email' => 'prueba@ashaspa.com',
             'password' => 'password',
             'estado' => true,
         ]);
@@ -51,7 +51,7 @@ class CitaScheduleTest extends TestCase
     {
         $this->get(route('citas.create'))
             ->assertOk()
-            ->assertSee('min="' . now()->toDateString() . '"', false)
+            ->assertSee('min="'.now()->toDateString().'"', false)
             ->assertSee('min="09:00"', false)
             ->assertSee('max="21:00"', false);
     }

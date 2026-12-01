@@ -99,8 +99,14 @@ class ClienteWebController extends Controller
     {
         $registro = $this->buscar($cliente, $request);
 
-        $citas = Cita::with(['servicio', 'empleado'])
-            ->where('cliente_id', $registro->cliente_id)
+        $citasQuery = Cita::with(['servicio', 'empleado'])
+            ->where('cliente_id', $registro->cliente_id);
+
+        if ($request->user()->tienePermiso('clientes.ver_asignados')) {
+            $citasQuery->where('empleado_id', $request->user()->empleado?->empleado_id ?? 0);
+        }
+
+        $citas = $citasQuery
             ->orderByDesc('fecha')->orderByDesc('hora')
             ->limit(10)->get();
 

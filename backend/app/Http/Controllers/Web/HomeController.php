@@ -3,13 +3,16 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Web\ProductoWebController;
+use App\Models\Calificacion;
 use App\Models\Cita;
 use App\Models\Cliente;
+use App\Models\Empleado;
 use App\Models\Pago;
 use App\Models\Producto;
+use App\Models\Promocion;
 use App\Models\Servicio;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
  * Página de inicio. Muestra solo la información que el usuario puede ver:
@@ -21,19 +24,185 @@ class HomeController extends Controller
     public function index(Request $request)
     {
         $usuario = $request->user();
-        $hoy     = now()->toDateString();
+        $hoy = now()->toDateString();
 
         if ($usuario->esCliente()) {
             $proximas = Cita::visiblePara($usuario)
-                ->with(['servicio', 'empleado'])
+                ->with(['servicio', 'empleado', 'pagosAprobados'])
                 ->whereDate('fecha', '>=', $hoy)
                 ->whereIn('estado', ['pendiente', 'confirmada'])
                 ->orderBy('fecha')->orderBy('hora')
                 ->limit(5)->get();
 
-            $servicios = Servicio::where('activo', true)->inRandomOrder()->limit(3)->get();
+            $servicios = Servicio::where('activo', true)
+                ->withCount(['citas' => fn ($query) => $query->where('estado', 'completada')])
+                ->orderByDesc('citas_count')
+                ->orderBy('nombre')
+                ->limit(3)
+                ->get();
+            $promocionesVigentes = Promocion::vigentes()->get();
+            $servicios->each(function (Servicio $servicio) use ($promocionesVigentes): void {
+                $servicio->setAttribute('promocion_vigente', $promocionesVigentes
+                    ->filter(fn (Promocion $promocion) => $promocion->servicio_id === null
+                        || (int) $promocion->servicio_id === (int) $servicio->servicio_id)
+                    ->sortByDesc('porcentaje_descuento')
+                    ->first());
+            });
+            $promociones = Promocion::vigentes()->with('servicio')->orderByDesc('porcentaje_descuento')->limit(3)->get();
+            $serviciosCompletados = $usuario->cliente?->citas()->where('estado', 'completada')->count() ?? 0;
+            $cantidadFavoritos = ($usuario->cliente?->serviciosFavoritos()->count() ?? 0)
+                + ($usuario->cliente?->empleadosFavoritos()->count() ?? 0);
 
-            return view('home', ['esCliente' => true, 'proximas' => $proximas, 'servicios' => $servicios]);
+            return view('home', [
+                'esCliente' => true,
+                'proximas' => $proximas,
+                'servicios' => $servicios,
+                'promociones' => $promociones,
+                'serviciosCompletados' => $serviciosCompletados,
+                'cantidadFavoritos' => $cantidadFavoritos,
+            ]);
+        }
+
+        $esEmpleadoAgenda = in_array($usuario->rol?->nombre, ['Estilista', 'Esteticista', 'Manicurista'], true);
+
+        if ($esEmpleadoAgenda) {
+            $empleado = $usuario->empleado;
+            $citasBase = Cita::visiblePara($usuario);
+            $citasHoy = (clone $citasBase)
+                ->with(['cliente.usuario', 'servicio', 'empleado'])
+                ->whereDate('fecha', $hoy)
+                ->where('estado', '!=', 'cancelada')
+                ->orderBy('hora')
+                ->get();
+
+            $inicioSemana = now()->startOfWeek(Carbon::MONDAY)->startOfDay();
+            $finSemana = $inicioSemana->copy()->addDays(6)->endOfDay();
+            $completadasPorDia = (clone $citasBase)
+                ->whereBetween('fecha', [$inicioSemana->toDateString(), $finSemana->toDateString()])
+                ->where('estado', 'completada')
+                ->selectRaw('fecha, COUNT(*) AS cantidad')
+                ->groupBy('fecha')
+                ->pluck('cantidad', 'fecha');
+
+            $rendimientoSemana = collect(range(0, 6))->map(function (int $dia) use ($inicioSemana, $completadasPorDia): array {
+                $fecha = $inicioSemana->copy()->addDays($dia);
+
+                return [
+                    'etiqueta' => ucfirst($fecha->locale('es')->isoFormat('dd')),
+                    'cantidad' => (int) $completadasPorDia->get($fecha->toDateString(), 0),
+                ];
+            });
+
+            $calificacionPromedio = $empleado
+                ? Calificacion::query()
+                    ->whereHas('cita', fn ($query) => $query->where('empleado_id', $empleado->empleado_id))
+                    ->avg('puntaje')
+                : null;
+            $ingresosMes = $empleado
+                ? Pago::query()
+                    ->where('estado', 'aprobado')
+                    ->whereBetween('fecha_hora', [now()->startOfMonth(), now()->endOfMonth()])
+                    ->whereHas('cita', fn ($query) => $query
+                        ->where('empleado_id', $empleado->empleado_id)
+                        ->where('estado', 'completada'))
+                    ->sum('monto')
+                : 0;
+
+            $indicadores = [
+                ['etiqueta' => 'Citas hoy', 'valor' => $citasHoy->count()],
+                ['etiqueta' => 'Completadas', 'valor' => $citasHoy->where('estado', 'completada')->count()],
+                ['etiqueta' => 'Pendientes', 'valor' => $citasHoy->whereIn('estado', ['pendiente', 'confirmada', 'en_proceso'])->count()],
+                ['etiqueta' => 'Calificación', 'valor' => $calificacionPromedio === null ? '—' : number_format((float) $calificacionPromedio, 1)],
+            ];
+
+            return view('home', [
+                'esCliente' => false,
+                'esEmpleadoAgenda' => true,
+                'empleado' => $empleado,
+                'citasHoy' => $citasHoy,
+                'indicadores' => $indicadores,
+                'rendimientoSemana' => $rendimientoSemana,
+                'totalSemana' => $rendimientoSemana->sum('cantidad'),
+                'maximoRendimiento' => max(1, $rendimientoSemana->max('cantidad')),
+                'calificacionPromedio' => $calificacionPromedio,
+                'ingresosMes' => $ingresosMes,
+            ]);
+        }
+
+        if ($usuario->tienePermiso('sistema.administrar')) {
+            $inicioSemana = now()->startOfWeek(Carbon::MONDAY)->startOfDay();
+            $finSemana = $inicioSemana->copy()->addDays(6)->endOfDay();
+            $citasPorDia = Cita::query()
+                ->whereBetween('fecha', [$inicioSemana->toDateString(), $finSemana->toDateString()])
+                ->where('estado', '!=', 'cancelada')
+                ->selectRaw('fecha, COUNT(*) AS cantidad')
+                ->groupBy('fecha')
+                ->pluck('cantidad', 'fecha');
+
+            $citasSemana = collect(range(0, 6))->map(function (int $dia) use ($inicioSemana, $citasPorDia): array {
+                $fecha = $inicioSemana->copy()->addDays($dia);
+
+                return [
+                    'etiqueta' => ucfirst($fecha->locale('es')->isoFormat('dd')),
+                    'fecha' => $fecha->toDateString(),
+                    'cantidad' => (int) $citasPorDia->get($fecha->toDateString(), 0),
+                ];
+            });
+
+            $periodosIngreso = collect(range(5, 0))->map(function (int $mesesAtras): array {
+                $inicio = now()->startOfMonth()->subMonths($mesesAtras);
+                $fin = $inicio->copy()->endOfMonth();
+
+                return [
+                    'etiqueta' => ucfirst($inicio->locale('es')->isoFormat('MMM')),
+                    'monto' => (float) Pago::query()
+                        ->where('estado', 'aprobado')
+                        ->whereBetween('fecha_hora', [$inicio, $fin])
+                        ->sum('monto'),
+                ];
+            });
+
+            $citasHoy = Cita::query()
+                ->with(['cliente.usuario', 'servicio', 'empleado'])
+                ->whereDate('fecha', $hoy)
+                ->where('estado', '!=', 'cancelada')
+                ->orderBy('hora')
+                ->limit(6)
+                ->get();
+
+            $serviciosPopulares = Servicio::query()
+                ->whereHas('citas', fn ($query) => $query->where('estado', 'completada'))
+                ->withCount(['citas' => fn ($query) => $query->where('estado', 'completada')])
+                ->orderByDesc('citas_count')
+                ->orderBy('nombre')
+                ->limit(5)
+                ->get();
+
+            return view('home', [
+                'esCliente' => false,
+                'esEmpleadoAgenda' => false,
+                'esAdministrador' => true,
+                'citasHoy' => $citasHoy,
+                'totalCitasHoy' => Cita::query()->whereDate('fecha', $hoy)->where('estado', '!=', 'cancelada')->count(),
+                'clientesActivos' => Cliente::query()
+                    ->whereHas('usuario', fn ($query) => $query->where('estado', true))
+                    ->count(),
+                'ingresosMes' => (float) Pago::query()
+                    ->where('estado', 'aprobado')
+                    ->whereBetween('fecha_hora', [now()->startOfMonth(), now()->endOfMonth()])
+                    ->sum('monto'),
+                'pagosPendientes' => Pago::query()->where('estado', 'pendiente')->count(),
+                'productosStockBajo' => Producto::query()
+                    ->where('cantidad', '<=', ProductoWebController::STOCK_MINIMO)
+                    ->count(),
+                'calificacionPromedio' => Calificacion::query()->avg('puntaje'),
+                'citasSemana' => $citasSemana,
+                'maximoCitasSemana' => max(1, $citasSemana->max('cantidad')),
+                'periodosIngreso' => $periodosIngreso,
+                'maximoIngreso' => max(1, $periodosIngreso->max('monto')),
+                'serviciosPopulares' => $serviciosPopulares,
+                'empleadosActivos' => Empleado::query()->where('disponibilidad', true)->count(),
+            ]);
         }
 
         $citasHoy = Cita::visiblePara($usuario)
@@ -57,6 +226,11 @@ class HomeController extends Controller
             $indicadores[] = ['etiqueta' => 'Productos con stock bajo', 'valor' => Producto::where('cantidad', '<=', ProductoWebController::STOCK_MINIMO)->count(), 'ruta' => route('productos.index')];
         }
 
-        return view('home', ['esCliente' => false, 'citasHoy' => $citasHoy, 'indicadores' => $indicadores]);
+        return view('home', [
+            'esCliente' => false,
+            'esEmpleadoAgenda' => false,
+            'citasHoy' => $citasHoy,
+            'indicadores' => $indicadores,
+        ]);
     }
 }

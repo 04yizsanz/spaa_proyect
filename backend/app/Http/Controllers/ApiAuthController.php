@@ -33,7 +33,12 @@ class ApiAuthController extends Controller
         // getByEmail solo devuelve usuarios activos.
         $usuario = $this->usuarioService->getByEmail($credenciales['email']);
 
-        if (! $usuario || ! Hash::check($credenciales['password'], $usuario->password)) {
+        $contraseñaValida = $usuario
+            && $usuario->password !== null
+            && password_get_info($usuario->password)['algoName'] !== 'unknown'
+            && Hash::check($credenciales['password'], $usuario->password);
+
+        if (! $contraseñaValida) {
             return response()->json(['message' => 'Las credenciales no son válidas.'], 401);
         }
 

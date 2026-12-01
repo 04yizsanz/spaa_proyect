@@ -16,6 +16,7 @@ class Servicio extends Model
      * Nombre de la tabla asociada.
      */
     protected $table = 'servicios';
+
     /**
      * Clave primaria personalizada.
      */
@@ -47,5 +48,15 @@ class Servicio extends Model
     public function citas(): HasMany
     {
         return $this->hasMany(Cita::class, 'servicio_id', 'servicio_id');
+    }
+
+    public function favoritosDeClientes(): HasMany
+    {
+        return $this->hasMany(ServicioFavorito::class, 'servicio_id', 'servicio_id');
+    }
+
+    public function promociones(): HasMany
+    {
+        return $this->hasMany(Promocion::class, 'servicio_id', 'servicio_id');
     }
 }

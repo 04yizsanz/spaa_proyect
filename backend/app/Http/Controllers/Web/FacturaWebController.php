@@ -74,7 +74,7 @@ class FacturaWebController extends Controller
     public function show(Request $request, int $factura)
     {
         $registro = $this->buscar($factura, $request);
-        $registro->load(['cliente.usuario', 'servicios.servicio']);
+        $registro->load(['cliente.usuario', 'servicios.servicio', 'servicios.promocion']);
 
         $puedeEditar = Gate::allows('update', $registro);
         $yaIncluidos = $registro->servicios->pluck('servicio_id')->all();

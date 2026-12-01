@@ -13,17 +13,22 @@ class FacturaServicio extends Model
     protected $table = 'factura_servicio';
 
     public $incrementing = false;
+
     protected $primaryKey = null;
+
     protected $fillable = [
         'factura_id',
         'servicio_id',
         'cantidad',
         'precio_unitario',
+        'descuento_porcentaje',
+        'promocion_id',
     ];
 
     protected $casts = [
         'cantidad' => 'integer',
         'precio_unitario' => 'decimal:2',
+        'descuento_porcentaje' => 'integer',
     ];
 
     public function factura()
@@ -34,6 +39,11 @@ class FacturaServicio extends Model
     public function servicio()
     {
         return $this->belongsTo(Servicio::class, 'servicio_id', 'servicio_id');
+    }
+
+    public function promocion()
+    {
+        return $this->belongsTo(Promocion::class, 'promocion_id', 'promocion_id');
     }
 
     /**

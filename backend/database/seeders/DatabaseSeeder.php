@@ -24,9 +24,8 @@ class DatabaseSeeder extends Seeder
             $rolId = fn (string $nombre) => DB::table('roles')->where('nombre', $nombre)->value('rol_id');
 
             $recepcionistaId = $rolId('Recepcionista');
-            $estilistaId     = $rolId('Estilista');
-            $esteticistaId   = $rolId('Esteticista');
-
+            $estilistaId = $rolId('Estilista');
+            $esteticistaId = $rolId('Esteticista');
 
             /*
             |--------------------------------------------------------------------------
@@ -39,7 +38,7 @@ class DatabaseSeeder extends Seeder
                 'nombre' => 'Laura',
                 'apellido' => 'Gómez',
                 'documento' => '1001001002',
-                'email' => 'laura.recepcion@example.com',
+                'email' => 'laura.gomez@ashaspa.com',
                 'telefono' => '3001001002',
                 'password' => Hash::make('12345678'),
                 'estado' => true,
@@ -52,7 +51,7 @@ class DatabaseSeeder extends Seeder
                 'nombre' => 'Andrés',
                 'apellido' => 'Martínez',
                 'documento' => '1001001003',
-                'email' => 'andres.estilista@example.com',
+                'email' => 'andres.martinez@ashaspa.com',
                 'telefono' => '3001001003',
                 'password' => Hash::make('12345678'),
                 'estado' => true,
@@ -65,14 +64,13 @@ class DatabaseSeeder extends Seeder
                 'nombre' => 'Sofía',
                 'apellido' => 'López',
                 'documento' => '1001001004',
-                'email' => 'sofia.esteticista@example.com',
+                'email' => 'sofia.lopez@ashaspa.com',
                 'telefono' => '3001001004',
                 'password' => Hash::make('12345678'),
                 'estado' => true,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-
 
             /*
             |--------------------------------------------------------------------------
@@ -104,7 +102,6 @@ class DatabaseSeeder extends Seeder
                 'updated_at' => now(),
             ]);
 
-
             /*
             |--------------------------------------------------------------------------
             | EMPLEADOS
@@ -112,11 +109,11 @@ class DatabaseSeeder extends Seeder
             */
 
             $empleadoEstilistaId = DB::table('empleados')->insertGetId([
-                'nombre' => 'Jessica',
-                'apellido' => 'Gómez',
-                'documento' => '1010000001',
-                'correo' => 'jessica.estilista@salon.com',
-                'telefono' => '3101000001',
+                'nombre' => 'Andrés',
+                'apellido' => 'Martínez',
+                'documento' => '1001001003',
+                'correo' => 'andres.martinez@ashaspa.com',
+                'telefono' => '3001001003',
                 'rol' => 'estilista',
                 'salario' => 1800000,
                 'fecha_contratacion' => '2024-01-15',
@@ -126,11 +123,11 @@ class DatabaseSeeder extends Seeder
             ]);
 
             $empleadoEsteticistaId = DB::table('empleados')->insertGetId([
-                'nombre' => 'Andrea',
-                'apellido' => 'Rojas',
-                'documento' => '1010000002',
-                'correo' => 'andrea.esteticista@salon.com',
-                'telefono' => '3101000002',
+                'nombre' => 'Sofía',
+                'apellido' => 'López',
+                'documento' => '1001001004',
+                'correo' => 'sofia.lopez@ashaspa.com',
+                'telefono' => '3001001004',
                 'rol' => 'Estetisista',
                 'salario' => 1900000,
                 'fecha_contratacion' => '2024-03-10',
@@ -143,7 +140,7 @@ class DatabaseSeeder extends Seeder
                 'nombre' => 'Sandra',
                 'apellido' => 'Pérez',
                 'documento' => '1010000003',
-                'correo' => 'sandra.estilista@salon.com',
+                'correo' => 'sandra.perez@ashaspa.com',
                 'telefono' => '3101000003',
                 'rol' => 'estilista',
                 'salario' => 1750000,
@@ -157,7 +154,7 @@ class DatabaseSeeder extends Seeder
                 'nombre' => 'Camila',
                 'apellido' => 'Torres',
                 'documento' => '1010000004',
-                'correo' => 'camila.recepcion@salon.com',
+                'correo' => 'camila.torres@ashaspa.com',
                 'telefono' => '3101000004',
                 'rol' => 'recepcionista',
                 'salario' => 1600000,
@@ -166,7 +163,6 @@ class DatabaseSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-
 
             /*
             |--------------------------------------------------------------------------
@@ -246,7 +242,6 @@ class DatabaseSeeder extends Seeder
                 ]);
             }
 
-
             /*
             |--------------------------------------------------------------------------
             | CITAS
@@ -301,7 +296,6 @@ class DatabaseSeeder extends Seeder
                 'updated_at' => now(),
             ]);
 
-
             /*
             |--------------------------------------------------------------------------
             | PAGOS
@@ -338,7 +332,6 @@ class DatabaseSeeder extends Seeder
                 ],
             ]);
 
-
             /*
             |--------------------------------------------------------------------------
             | FACTURAS
@@ -367,7 +360,6 @@ class DatabaseSeeder extends Seeder
                 'updated_at' => now(),
             ]);
 
-
             /*
             |--------------------------------------------------------------------------
             | FACTURA SERVICIO
@@ -393,7 +385,6 @@ class DatabaseSeeder extends Seeder
                 ],
             ]);
 
-
             /*
             |--------------------------------------------------------------------------
             | PROVEEDORES
@@ -417,7 +408,6 @@ class DatabaseSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-
 
             /*
             |--------------------------------------------------------------------------
@@ -464,7 +454,6 @@ class DatabaseSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-
 
             /*
             |--------------------------------------------------------------------------
@@ -513,5 +502,7 @@ class DatabaseSeeder extends Seeder
         });
 
         $this->call(CitaCatalogoSeeder::class);
+        $this->call(ServiciosManicuristaSeeder::class);
+        $this->call(InventarioDemostracionSeeder::class);
     }
 }

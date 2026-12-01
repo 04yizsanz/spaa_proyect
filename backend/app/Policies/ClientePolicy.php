@@ -11,6 +11,7 @@ use Illuminate\Auth\Access\Response;
  *  - 'clientes.ver'        → directorio completo.
  *  - 'clientes.gestionar'  → crear, editar y eliminar.
  *  - 'clientes.propio'     → solo su propio perfil (lectura).
+ *  - 'clientes.ver_asignados' → clientes con citas asignadas al empleado.
  *
  * Un perfil ajeno responde 404 (no revela que existe).
  */
@@ -18,7 +19,8 @@ class ClientePolicy
 {
     public function viewAny(Usuario $usuario): bool
     {
-        return $usuario->tienePermiso('clientes.ver');
+        return $usuario->tienePermiso('clientes.ver')
+            || $usuario->tienePermiso('clientes.ver_asignados');
     }
 
     public function view(Usuario $usuario, Cliente $cliente): Response
@@ -35,6 +37,11 @@ class ClientePolicy
 
     public function update(Usuario $usuario, Cliente $cliente): Response
     {
+        if ($usuario->tienePermiso('clientes.propio')
+            && (int) $cliente->usuario_id === (int) $usuario->usuario_id) {
+            return Response::allow();
+        }
+
         return $this->gestionar($usuario, $cliente);
     }
 
@@ -60,7 +67,15 @@ class ClientePolicy
             return true;
         }
 
-        return $usuario->tienePermiso('clientes.propio')
-            && (int) $cliente->usuario_id === (int) $usuario->usuario_id;
+        if ($usuario->tienePermiso('clientes.propio')
+            && (int) $cliente->usuario_id === (int) $usuario->usuario_id) {
+            return true;
+        }
+
+        $empleadoId = $usuario->empleado?->empleado_id;
+
+        return $usuario->tienePermiso('clientes.ver_asignados')
+            && $empleadoId !== null
+            && $cliente->citas()->where('empleado_id', $empleadoId)->exists();
     }
 }

@@ -6,8 +6,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
-
 
 class Cita extends Model
 {
@@ -18,10 +19,12 @@ class Cita extends Model
      * Nombre de la tabla asociada.
      */
     protected $table = 'citas';
+
     /**
      * Clave primaria personalizada.
      */
     protected $primaryKey = 'citas_id';
+
     /**
      * Atributos asignables masivamente.
      */
@@ -67,6 +70,21 @@ class Cita extends Model
         return $this->belongsTo(Servicio::class, 'servicio_id', 'servicio_id');
     }
 
+    public function calificacion(): HasOne
+    {
+        return $this->hasOne(Calificacion::class, 'citas_id', 'citas_id');
+    }
+
+    public function pagos(): HasMany
+    {
+        return $this->hasMany(Pago::class, 'codigo_cita', 'codigo_cita');
+    }
+
+    public function pagosAprobados(): HasMany
+    {
+        return $this->pagos()->where('estado', 'aprobado');
+    }
+
     /**
      * Citas que el usuario puede consultar: toda la agenda con
      * 'citas.ver_todas'; solo las suyas con 'citas.propias'; ninguna en otro caso.
@@ -75,6 +93,14 @@ class Cita extends Model
     {
         if ($usuario->tienePermiso('citas.ver_todas')) {
             return $query;
+        }
+
+        if ($usuario->tienePermiso('citas.ver_asignadas')) {
+            $empleadoId = $usuario->empleado?->empleado_id;
+
+            return $empleadoId === null
+                ? $query->whereRaw('1 = 0')
+                : $query->where($this->qualifyColumn('empleado_id'), $empleadoId);
         }
 
         $clienteId = $usuario->cliente?->cliente_id;

@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @php $nombre = trim(($cliente->usuario?->nombre ?? '') . ' ' . ($cliente->usuario?->apellido ?? '')); @endphp
+@php $clientesAsignados = auth()->user()->tienePermiso('clientes.ver_asignados'); @endphp
 
 @section('title', $nombre)
 
@@ -23,11 +24,15 @@
     <x-card>
         <x-slot:header><h2 class="text-lg">Datos</h2></x-slot:header>
         <dl class="divide-y divide-line">
-            <x-detail label="Documento">{{ $cliente->usuario?->documento ?? '—' }}</x-detail>
-            <x-detail label="Correo">{{ $cliente->usuario?->email ?? '—' }}</x-detail>
+            @unless ($clientesAsignados)
+                <x-detail label="Documento">{{ $cliente->usuario?->documento ?? '—' }}</x-detail>
+                <x-detail label="Correo">{{ $cliente->usuario?->email ?? '—' }}</x-detail>
+            @endunless
             <x-detail label="Teléfono">{{ $cliente->usuario?->telefono ?? '—' }}</x-detail>
-            <x-detail label="Nacimiento">{{ $cliente->fecha_nacimiento?->format('d/m/Y') ?? '—' }}</x-detail>
-            <x-detail label="Preferencias"><span class="whitespace-pre-line">{{ $cliente->preferencias ?: '—' }}</span></x-detail>
+            @unless ($clientesAsignados)
+                <x-detail label="Nacimiento">{{ $cliente->fecha_nacimiento?->format('d/m/Y') ?? '—' }}</x-detail>
+                <x-detail label="Preferencias"><span class="whitespace-pre-line">{{ $cliente->preferencias ?: '—' }}</span></x-detail>
+            @endunless
         </dl>
     </x-card>
 

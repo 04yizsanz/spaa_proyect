@@ -2,16 +2,21 @@
 
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\CitaWebController;
+use App\Http\Controllers\Web\ClienteAreaWebController;
 use App\Http\Controllers\Web\ClienteWebController;
 use App\Http\Controllers\Web\EmpleadoWebController;
 use App\Http\Controllers\Web\FacturaWebController;
 use App\Http\Controllers\Web\HomeController;
 use App\Http\Controllers\Web\MovimientoInventarioWebController;
 use App\Http\Controllers\Web\PagoWebController;
+use App\Http\Controllers\Web\PerfilEmpleadoWebController;
 use App\Http\Controllers\Web\ProductoWebController;
+use App\Http\Controllers\Web\PromocionWebController;
 use App\Http\Controllers\Web\ProveedorWebController;
 use App\Http\Controllers\Web\RecuperacionContrasenaController;
+use App\Http\Controllers\Web\ReporteWebController;
 use App\Http\Controllers\Web\ServicioWebController;
+use App\Http\Controllers\Web\SolicitudCambioWebController;
 use App\Http\Controllers\Web\UsuarioWebController;
 use App\Models\Cita;
 use Illuminate\Support\Facades\Route;
@@ -36,9 +41,9 @@ use Illuminate\Support\Facades\Route;
 
 // ── Autenticación (solo para invitados) ──────────────────────────────────────
 Route::middleware('guest')->group(function () {
-    Route::get('/login',     [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login',    [AuthController::class, 'login'])->middleware('throttle:login');
-    Route::get('/register',  [AuthController::class, 'showRegister'])->name('register');
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:registro');
 
     // Olvidé mi contraseña
@@ -58,15 +63,57 @@ Route::post('/logout', [AuthController::class, 'logout'])
 Route::middleware(['auth', 'cuenta.activa'])->group(function () {
 
     Route::get('/', [HomeController::class, 'index'])->name('home');
+    Route::get('/perfil', [PerfilEmpleadoWebController::class, 'edit'])->name('perfil.edit');
+    Route::put('/perfil', [PerfilEmpleadoWebController::class, 'update'])->name('perfil.update');
+    Route::get('/perfil/foto', [PerfilEmpleadoWebController::class, 'foto'])->name('perfil.foto');
+    Route::put('/perfil/foto', [PerfilEmpleadoWebController::class, 'updateFoto'])->name('perfil.foto.update');
+    Route::get('/solicitudes-cambio', [SolicitudCambioWebController::class, 'index'])->name('cambios.index');
+    Route::get('/solicitudes-cambio/nueva', [SolicitudCambioWebController::class, 'create'])->name('cambios.create');
+    Route::post('/solicitudes-cambio', [SolicitudCambioWebController::class, 'store'])->name('cambios.store');
+    Route::patch('/solicitudes-cambio/{id}/revisar', [SolicitudCambioWebController::class, 'revisar'])
+        ->name('cambios.revisar')->whereNumber('id');
+
+    // Espacio del Cliente (todos los datos se consultan desde sus registros reales).
+    Route::get('/historial', [ClienteAreaWebController::class, 'historial'])->name('historial.index');
+    Route::get('/favoritos', [ClienteAreaWebController::class, 'favoritos'])->name('favoritos.index');
+    Route::post('/favoritos/servicios/{servicio}', [ClienteAreaWebController::class, 'agregarServicioFavorito'])
+        ->name('favoritos.servicios.store')->whereNumber('servicio');
+    Route::delete('/favoritos/servicios/{servicio}', [ClienteAreaWebController::class, 'quitarServicioFavorito'])
+        ->name('favoritos.servicios.destroy')->whereNumber('servicio');
+    Route::post('/favoritos/profesionales/{empleado}', [ClienteAreaWebController::class, 'agregarEmpleadoFavorito'])
+        ->name('favoritos.profesionales.store')->whereNumber('empleado');
+    Route::delete('/favoritos/profesionales/{empleado}', [ClienteAreaWebController::class, 'quitarEmpleadoFavorito'])
+        ->name('favoritos.profesionales.destroy')->whereNumber('empleado');
+    Route::get('/vista-previa', [ClienteAreaWebController::class, 'vistaPrevia'])->name('vista-previa');
+
+    Route::get('/promociones', [PromocionWebController::class, 'index'])->name('promociones.index');
+    Route::get('/admin/promociones', [PromocionWebController::class, 'administrar'])
+        ->name('promociones.manage')->middleware('can:administrar-sistema');
+    Route::get('/admin/reportes', [ReporteWebController::class, 'index'])
+        ->name('reportes.index')->middleware('can:administrar-sistema');
+    Route::get('/admin/promociones/nuevo', [PromocionWebController::class, 'create'])
+        ->name('promociones.create')->middleware('can:administrar-sistema');
+    Route::post('/admin/promociones', [PromocionWebController::class, 'store'])
+        ->name('promociones.store')->middleware('can:administrar-sistema');
+    Route::get('/admin/promociones/{promocion}/editar', [PromocionWebController::class, 'edit'])
+        ->name('promociones.edit')->whereNumber('promocion')->middleware('can:administrar-sistema');
+    Route::put('/admin/promociones/{promocion}', [PromocionWebController::class, 'update'])
+        ->name('promociones.update')->whereNumber('promocion')->middleware('can:administrar-sistema');
+    Route::delete('/admin/promociones/{promocion}', [PromocionWebController::class, 'destroy'])
+        ->name('promociones.destroy')->whereNumber('promocion')->middleware('can:administrar-sistema');
 
     // Citas (cada cita se autoriza en el controlador con CitaPolicy)
     Route::prefix('citas')->name('citas.')->group(function () {
-        Route::get('/',            [CitaWebController::class, 'index'])->name('index')->can('viewAny', Cita::class);
-        Route::get('/nueva',       [CitaWebController::class, 'create'])->name('create')->can('create', Cita::class);
-        Route::post('/',           [CitaWebController::class, 'store'])->name('store')->can('create', Cita::class);
+        Route::get('/', [CitaWebController::class, 'index'])->name('index')->can('viewAny', Cita::class);
+        Route::get('/nueva', [CitaWebController::class, 'create'])->name('create')->can('create', Cita::class);
+        Route::post('/', [CitaWebController::class, 'store'])->name('store')->can('create', Cita::class);
+        Route::get('/{id}', [CitaWebController::class, 'show'])->name('show')->whereNumber('id');
         Route::get('/{id}/editar', [CitaWebController::class, 'edit'])->name('edit')->whereNumber('id');
-        Route::put('/{id}',        [CitaWebController::class, 'update'])->name('update')->whereNumber('id');
+        Route::put('/{id}', [CitaWebController::class, 'update'])->name('update')->whereNumber('id');
         Route::patch('/{id}/cancelar', [CitaWebController::class, 'cancelar'])->name('cancelar')->whereNumber('id');
+        Route::post('/{id}/calificar', [CitaWebController::class, 'calificar'])->name('calificar')->whereNumber('id');
+        Route::patch('/{id}/iniciar-servicio', [CitaWebController::class, 'iniciarServicio'])->name('iniciar-servicio')->whereNumber('id');
+        Route::patch('/{id}/completar-servicio', [CitaWebController::class, 'completarServicio'])->name('completar-servicio')->whereNumber('id');
     });
 
     // Clientes, servicios y personal

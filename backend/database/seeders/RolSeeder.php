@@ -18,6 +18,7 @@ class RolSeeder extends Seeder
             ['nombre' => 'Recepcionista', 'descripcion' => 'Gestiona clientes y citas.'],
             ['nombre' => 'Estilista',     'descripcion' => 'Realiza servicios de estilismo.'],
             ['nombre' => 'Esteticista',   'descripcion' => 'Realiza servicios de estética.'],
+            ['nombre' => 'Manicurista',   'descripcion' => 'Realiza servicios de manicura y cuidado de uñas.'],
             ['nombre' => 'Cliente',       'descripcion' => 'Cliente registrado que puede gestionar sus citas.'],
         ];
 

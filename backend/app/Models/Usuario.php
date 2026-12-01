@@ -11,7 +11,8 @@ class Usuario extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
-    protected $table      = 'usuarios';
+    protected $table = 'usuarios';
+
     protected $primaryKey = 'usuario_id';
 
     // Decirle a Laravel qué columna usar para autenticación
@@ -34,6 +35,7 @@ class Usuario extends Authenticatable
         'telefono',
         'password',
         'estado',
+        'avatar_path',
     ];
 
     protected $hidden = [
@@ -111,6 +113,6 @@ class Usuario extends Authenticatable
 
     public function empleado()
     {
-        return $this->hasOne(Empleado::class, 'usuario_id', 'usuario_id');
+        return $this->hasOne(Empleado::class, 'correo', 'email');
     }
 }

@@ -2,7 +2,7 @@
     Componente: <x-button>
 
     Props:
-    - variant : 'primary' (por defecto) | 'secondary' | 'danger' | 'ghost'
+    - variant : 'primary' (por defecto) | 'secondary' | 'success' | 'danger' | 'ghost'
     - type    : 'button' | 'submit' | 'reset' (por defecto 'button')
     - href    : si se pasa, se renderiza un <a> (solo para navegación)
     - size    : 'sm' | 'md' (por defecto)
@@ -24,6 +24,7 @@
 @php
     $clases = 'btn ' . match ($variant) {
         'secondary' => 'btn-secundario',
+        'success'   => 'btn-exito',
         'danger'    => 'btn-peligro',
         'ghost'     => 'btn-fantasma',
         default     => 'btn-primario',

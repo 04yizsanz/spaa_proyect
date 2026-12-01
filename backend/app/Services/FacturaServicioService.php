@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Interfaces\FacturaServicioInterface;
 use App\Models\Factura;
 use App\Models\FacturaServicio;
+use App\Models\Promocion;
 use App\Models\Servicio;
 use App\Models\Usuario;
 use Illuminate\Database\Eloquent\Collection;
@@ -61,11 +62,18 @@ class FacturaServicioService
                 throw new InvalidArgumentException('El servicio ya está incluido en la factura; actualiza su cantidad.');
             }
 
+            $promocion = Promocion::mejorVigenteParaServicio(
+                (int) $servicio->servicio_id,
+                $factura->fecha_hora->toDateString()
+            );
+
             $linea = $this->facturaServicioRepository->create([
                 'factura_id' => $factura->factura_id,
                 'servicio_id' => $servicio->servicio_id,
                 'cantidad' => (int) $data['cantidad'],
                 'precio_unitario' => $servicio->precio,
+                'descuento_porcentaje' => $promocion?->porcentaje_descuento ?? 0,
+                'promocion_id' => $promocion?->promocion_id,
             ]);
 
             $this->facturaService->recalcularTotales($factura);
@@ -117,6 +125,8 @@ class FacturaServicioService
             'servicio_id' => $linea->servicio_id,
             'cantidad' => $linea->cantidad,
             'precio_unitario' => (string) $linea->precio_unitario,
+            'descuento_porcentaje' => $linea->descuento_porcentaje,
+            'promocion_id' => $linea->promocion_id,
             'usuario_id' => $actor?->usuario_id,
         ]);
     }

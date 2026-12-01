@@ -27,6 +27,6 @@
 
 <p class="mt-8 text-center text-sm text-ink-muted">
     ¿Aún no tienes cuenta?
-    <a href="{{ route('register') }}" class="enlace">Regístrate como cliente</a>
+    <a href="{{ route('register') }}" class="enlace">Regístrate</a>
 </p>
 @endsection

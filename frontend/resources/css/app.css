@@ -118,6 +118,7 @@
     .btn-sm        { @apply px-3 py-1.5 text-xs; }
     .btn-primario  { @apply border-primary bg-primary text-on-primary hover:bg-primary-hover hover:border-primary-hover; }
     .btn-secundario{ @apply border-line-strong bg-surface text-ink-soft hover:bg-subtle; }
+    .btn-exito     { @apply border-success bg-success text-white hover:opacity-90; }
     .btn-peligro   { @apply border-danger bg-danger-soft text-danger hover:bg-danger hover:text-white; }
     .btn-fantasma  { @apply border-transparent bg-transparent text-ink-soft hover:bg-subtle; }
 

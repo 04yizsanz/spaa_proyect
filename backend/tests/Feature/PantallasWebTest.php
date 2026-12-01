@@ -9,6 +9,7 @@ use App\Models\Factura;
 use App\Models\MovimientoInventario;
 use App\Models\Pago;
 use App\Models\Producto;
+use App\Models\Promocion;
 use App\Models\Proveedor;
 use App\Models\Rol;
 use App\Models\Servicio;
@@ -30,9 +31,13 @@ class PantallasWebTest extends TestCase
     use RefreshDatabase;
 
     private Usuario $admin;
+
     private Usuario $recepcionista;
+
     private Usuario $estilista;
+
     private Usuario $cliente;
+
     private Usuario $otroCliente;
 
     protected function setUp(): void
@@ -40,11 +45,11 @@ class PantallasWebTest extends TestCase
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
 
-        $this->admin         = $this->crearUsuario('Administrador', 'admin@prueba.com');
-        $this->recepcionista = Usuario::where('email', 'laura.recepcion@example.com')->firstOrFail();
-        $this->estilista     = Usuario::where('email', 'andres.estilista@example.com')->firstOrFail();
-        $this->cliente       = $this->crearUsuario('Cliente', 'cliente@prueba.com');
-        $this->otroCliente   = $this->crearUsuario('Cliente', 'otro@prueba.com');
+        $this->admin = $this->crearUsuario('Administrador', 'admin@prueba.com');
+        $this->recepcionista = Usuario::where('email', 'laura.gomez@ashaspa.com')->firstOrFail();
+        $this->estilista = Usuario::where('email', 'andres.martinez@ashaspa.com')->firstOrFail();
+        $this->cliente = $this->crearUsuario('Cliente', 'cliente@prueba.com');
+        $this->otroCliente = $this->crearUsuario('Cliente', 'otro@prueba.com');
 
         Cliente::create(['usuario_id' => $this->cliente->usuario_id]);
         Cliente::create(['usuario_id' => $this->otroCliente->usuario_id]);
@@ -53,27 +58,27 @@ class PantallasWebTest extends TestCase
     private function crearUsuario(string $rol, string $email): Usuario
     {
         return Usuario::create([
-            'rol_id'    => Rol::where('nombre', $rol)->value('rol_id'),
-            'nombre'    => $rol,
-            'apellido'  => 'Prueba',
+            'rol_id' => Rol::where('nombre', $rol)->value('rol_id'),
+            'nombre' => $rol,
+            'apellido' => 'Prueba',
             'documento' => (string) random_int(10000000, 99999999),
-            'email'     => $email,
-            'password'  => 'Clave1234',
-            'estado'    => true,
+            'email' => $email,
+            'password' => 'Clave1234',
+            'estado' => true,
         ]);
     }
 
     /** Todas las pantallas GET con un registro de ejemplo de cada módulo. */
     private function pantallas(): array
     {
-        $cliente   = Cliente::firstOrFail()->cliente_id;
-        $servicio  = Servicio::firstOrFail()->servicio_id;
-        $empleado  = Empleado::firstOrFail()->empleado_id;
+        $cliente = Cliente::firstOrFail()->cliente_id;
+        $servicio = Servicio::firstOrFail()->servicio_id;
+        $empleado = Empleado::firstOrFail()->empleado_id;
         $proveedor = Proveedor::firstOrFail()->proveedor_id;
-        $producto  = Producto::firstOrFail()->producto_id;
-        $pago      = Pago::firstOrFail()->pago_id;
-        $factura   = Factura::firstOrFail()->factura_id;
-        $cita      = Cita::firstOrFail()->citas_id;
+        $producto = Producto::firstOrFail()->producto_id;
+        $pago = Pago::firstOrFail()->pago_id;
+        $factura = Factura::firstOrFail()->factura_id;
+        $cita = Cita::firstOrFail()->citas_id;
 
         $movimiento = MovimientoInventario::create([
             'tipo' => 'entrada', 'cantidad' => 3, 'fecha_hora' => now(), 'motivo' => 'Compra', 'producto_id' => $producto,
@@ -98,7 +103,7 @@ class PantallasWebTest extends TestCase
             'movimientos.index' => '/movimientos', 'movimientos.create' => '/movimientos/nuevo',
             'movimientos.show' => "/movimientos/$movimiento", 'movimientos.edit' => "/movimientos/$movimiento/editar",
             'usuarios.index' => '/usuarios', 'usuarios.create' => '/usuarios/nuevo',
-            'usuarios.edit' => '/usuarios/' . $this->recepcionista->usuario_id . '/editar',
+            'usuarios.edit' => '/usuarios/'.$this->recepcionista->usuario_id.'/editar',
         ];
     }
 
@@ -112,18 +117,74 @@ class PantallasWebTest extends TestCase
         }
     }
 
+    public function test_el_administrador_ve_el_inventario_y_puede_asignar_el_rol_manicurista(): void
+    {
+        $this->actingAs($this->admin);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Inventario')
+            ->assertSee('Productos')
+            ->assertSee('Proveedores')
+            ->assertSee('Movimientos')
+            ->assertSee('Reportes');
+
+        $this->get('/productos')
+            ->assertOk()
+            ->assertSee('Esmalte semipermanente 15 ml');
+        $this->get('/proveedores')
+            ->assertOk()
+            ->assertSee('Distribuciones Belleza S.A.S.');
+        $this->get('/movimientos')
+            ->assertOk()
+            ->assertSee('Compra inicial de demostración');
+
+        $this->get('/usuarios/nuevo')
+            ->assertOk()
+            ->assertSee('Manicurista');
+
+        $rolManicurista = Rol::where('nombre', 'Manicurista')->value('rol_id');
+        $this->post('/usuarios', [
+            'rol_id' => $rolManicurista,
+            'nombre' => 'Valentina',
+            'apellido' => 'Morales',
+            'documento' => '1010000007',
+            'email' => 'valentina.morales@ashaspa.com',
+            'telefono' => '3000000007',
+            'password' => 'ManicuristaPrueba2026!',
+            'estado' => true,
+        ])->assertRedirect('/usuarios');
+
+        $this->assertDatabaseHas('usuarios', [
+            'email' => 'valentina.morales@ashaspa.com',
+            'rol_id' => $rolManicurista,
+        ]);
+    }
+
+    public function test_los_reportes_solo_estan_disponibles_para_el_administrador(): void
+    {
+        $this->actingAs($this->admin)
+            ->get('/admin/reportes')
+            ->assertOk()
+            ->assertSee('Ingresos aprobados')
+            ->assertSee('Clientes con 2+ citas completadas');
+
+        $this->actingAs($this->recepcionista)->get('/admin/reportes')->assertForbidden();
+        $this->actingAs($this->cliente)->get('/admin/reportes')->assertForbidden();
+    }
+
     public function test_la_recepcionista_gestiona_clientes_y_citas_pero_no_caja_inventario_ni_usuarios(): void
     {
         $this->actingAs($this->recepcionista);
         $p = $this->pantallas();
 
         foreach (['home', 'citas.index', 'citas.create', 'citas.edit', 'clientes.index', 'clientes.create',
-                  'clientes.show', 'clientes.edit', 'servicios.index', 'servicios.show', 'empleados.index'] as $nombre) {
+            'clientes.show', 'clientes.edit', 'servicios.index', 'servicios.show', 'empleados.index'] as $nombre) {
             $this->get($p[$nombre])->assertOk();
         }
 
         foreach (['servicios.create', 'empleados.create', 'pagos.index', 'facturas.index', 'proveedores.index',
-                  'productos.index', 'movimientos.index', 'usuarios.index'] as $nombre) {
+            'productos.index', 'movimientos.index', 'usuarios.index'] as $nombre) {
             $this->get($p[$nombre])->assertForbidden();
         }
     }
@@ -131,12 +192,36 @@ class PantallasWebTest extends TestCase
     public function test_la_estilista_solo_consulta_la_agenda(): void
     {
         $this->actingAs($this->estilista);
-        $cita = Cita::firstOrFail();
+        $empleado = $this->estilista->empleado ?? Empleado::create([
+            'nombre' => $this->estilista->nombre,
+            'apellido' => $this->estilista->apellido,
+            'documento' => '91919191',
+            'correo' => $this->estilista->email,
+            'telefono' => '3009191919',
+            'rol' => 'estilista',
+            'salario' => 1800000,
+            'fecha_contratacion' => now()->toDateString(),
+            'disponibilidad' => true,
+        ]);
+        $cita = Cita::create([
+            'codigo_cita' => 991919,
+            'fecha' => now()->toDateString(),
+            'hora' => now()->subMinute()->format('H:i:s'),
+            'estado' => 'confirmada',
+            'cliente_id' => $this->cliente->cliente->cliente_id,
+            'empleado_id' => $empleado->empleado_id,
+            'servicio_id' => Servicio::firstOrFail()->servicio_id,
+        ]);
 
-        $this->get('/citas')->assertOk();
-        $this->get('/clientes')->assertForbidden();
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Mi Agenda')
+            ->assertSee($this->cliente->nombre);
+        $this->get('/citas')->assertOk()->assertSee('Citas asignadas');
+        $this->get('/clientes')->assertOk()->assertSee($this->cliente->nombre);
+        $this->get("/clientes/{$this->otroCliente->cliente->cliente_id}")->assertNotFound();
 
-        // Antes podía editar cualquier cita: ahora la pantalla la devuelve a la agenda…
+        // El personal puede consultar la cita asignada, pero no editar sus datos…
         $this->get("/citas/{$cita->citas_id}/editar")->assertRedirect('/citas');
 
         // …y el servidor rechaza el cambio aunque se envíe el formulario a mano.
@@ -150,20 +235,93 @@ class PantallasWebTest extends TestCase
     {
         $this->actingAs($this->cliente);
         $propio = $this->cliente->cliente;
-        $ajeno  = $this->otroCliente->cliente;
+        $ajeno = $this->otroCliente->cliente;
 
         $this->get('/')->assertOk()->assertSee('Tus próximas citas');
-        foreach (['/citas', '/citas/nueva', '/servicios', '/pagos', '/facturas', "/clientes/{$propio->cliente_id}"] as $url) {
+        foreach ([
+            '/citas', '/citas/nueva', '/servicios', '/pagos', '/facturas', "/clientes/{$propio->cliente_id}",
+            "/clientes/{$propio->cliente_id}/editar", '/historial', '/favoritos', '/vista-previa', '/promociones',
+        ] as $url) {
             $this->get($url)->assertOk();
         }
 
         $this->get("/clientes/{$ajeno->cliente_id}")->assertNotFound();
+        $this->get("/clientes/{$ajeno->cliente_id}/editar")->assertNotFound();
         foreach (['/clientes', '/productos', '/usuarios', '/pagos/nuevo', '/facturas/nuevo', '/servicios/nuevo'] as $url) {
             $this->get($url)->assertForbidden();
         }
 
+        $this->put("/clientes/{$propio->cliente_id}", [
+            'nombre' => 'Cliente Actualizado',
+            'apellido' => $this->cliente->apellido,
+            'documento' => $this->cliente->documento,
+            'email' => $this->cliente->email,
+            'telefono' => $this->cliente->telefono,
+            'fecha_nacimiento' => null,
+            'preferencias' => 'Sin fragancias',
+        ])->assertRedirect("/clientes/{$propio->cliente_id}");
+        $this->assertDatabaseHas('usuarios', [
+            'usuario_id' => $this->cliente->usuario_id,
+            'nombre' => 'Cliente Actualizado',
+        ]);
+
         // El menú no ofrece módulos internos.
         $this->get('/')->assertDontSee('Proveedores')->assertDontSee('>Usuarios<', false);
+    }
+
+    public function test_el_cliente_puede_reprogramar_y_cancelar_solo_antes_de_la_hora_y_sin_pago_aprobado(): void
+    {
+        $cita = Cita::query()
+            ->whereDoesntHave('pagosAprobados')
+            ->firstOrFail();
+        $cita->update([
+            'cliente_id' => $this->cliente->cliente->cliente_id,
+            'fecha' => now()->addYears(5)->toDateString(),
+            'hora' => '15:00:00',
+            'estado' => 'confirmada',
+        ]);
+        $this->actingAs($this->cliente);
+
+        $this->get("/citas/{$cita->citas_id}/editar")->assertOk();
+        $this->put("/citas/{$cita->citas_id}", [
+            'fecha' => now()->addYears(5)->addDay()->toDateString(),
+            'hora' => '16:00',
+            'estado' => 'confirmada',
+            'cliente_id' => $cita->cliente_id,
+            'empleado_id' => $cita->empleado_id,
+            'servicio_id' => $cita->servicio_id,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $cita->refresh();
+        $this->assertSame(now()->addYears(5)->addDay()->toDateString(), $cita->fecha->toDateString());
+
+        $this->patch("/citas/{$cita->citas_id}/cancelar")
+            ->assertRedirect()
+            ->assertSessionHas('success');
+        $this->assertSame('cancelada', $cita->fresh()->estado);
+
+        $cita->refresh()->update(['estado' => 'confirmada']);
+        $pago = Pago::create([
+            'codigo_cita' => $cita->codigo_cita,
+            'monto' => 10000,
+            'metodo' => 'efectivo',
+            'fecha_hora' => now(),
+            'estado' => 'aprobado',
+        ]);
+
+        $this->patch("/citas/{$cita->citas_id}/cancelar")
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertSame('confirmada', $cita->fresh()->estado);
+
+        $pago->delete();
+        $cita->update(['fecha' => now()->subDay()->toDateString()]);
+        $this->patch("/citas/{$cita->citas_id}/cancelar")
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertSame('confirmada', $cita->fresh()->estado);
+        $this->get("/citas/{$cita->citas_id}/editar")
+            ->assertRedirect('/citas')
+            ->assertSessionHas('warning');
     }
 
     public function test_el_cliente_agenda_siempre_a_su_nombre_y_como_pendiente(): void
@@ -236,7 +394,7 @@ class PantallasWebTest extends TestCase
             'cliente_id' => $this->cliente->cliente->cliente_id,
             'fecha_hora' => now()->format('Y-m-d\TH:i'), 'impuestos' => 1000,
         ])->assertRedirect();
-        $factura  = Factura::latest('factura_id')->firstOrFail();
+        $factura = Factura::latest('factura_id')->firstOrFail();
         $servicio = Servicio::where('activo', true)->firstOrFail();
 
         $this->post("/facturas/{$factura->factura_id}/servicios", ['servicio_id' => $servicio->servicio_id, 'cantidad' => 2])
@@ -249,6 +407,76 @@ class PantallasWebTest extends TestCase
         // El cliente ve su factura; el otro cliente no.
         $this->actingAs($this->cliente)->get("/facturas/{$factura->factura_id}")->assertOk();
         $this->actingAs($this->otroCliente)->get("/facturas/{$factura->factura_id}")->assertNotFound();
+    }
+
+    public function test_promociones_administrables_se_aplican_y_se_conservan_en_la_factura(): void
+    {
+        $this->actingAs($this->admin);
+        $this->get('/admin/promociones')->assertOk();
+        $this->get('/admin/promociones/nuevo')->assertOk();
+        $servicio = Servicio::where('activo', true)->firstOrFail();
+        $this->post('/admin/promociones', [
+            'titulo' => 'Descuento de prueba',
+            'descripcion' => 'Promoción del test.',
+            'servicio_id' => $servicio->servicio_id,
+            'porcentaje_descuento' => 10,
+            'fecha_inicio' => now()->toDateString(),
+            'fecha_fin' => now()->addDays(5)->toDateString(),
+            'activo' => '1',
+        ])->assertRedirect('/admin/promociones')->assertSessionHasNoErrors();
+
+        $promoMayor = Promocion::create([
+            'titulo' => 'Descuento mayor',
+            'servicio_id' => $servicio->servicio_id,
+            'porcentaje_descuento' => 25,
+            'fecha_inicio' => now()->toDateString(),
+            'fecha_fin' => now()->addDays(5)->toDateString(),
+            'activo' => true,
+        ]);
+        $this->post('/facturas', [
+            'cliente_id' => $this->cliente->cliente->cliente_id,
+            'fecha_hora' => now()->format('Y-m-d\TH:i'),
+            'impuestos' => 1000,
+        ])->assertRedirect();
+        $factura = Factura::latest('factura_id')->firstOrFail();
+
+        $this->post("/facturas/{$factura->factura_id}/servicios", [
+            'servicio_id' => $servicio->servicio_id,
+            'cantidad' => 2,
+        ])->assertRedirect();
+
+        $linea = $factura->servicios()->firstOrFail();
+        $this->assertSame(25, $linea->descuento_porcentaje);
+        $this->assertSame($promoMayor->promocion_id, $linea->promocion_id);
+        $subtotalEsperado = round((float) $servicio->precio * 0.75, 2) * 2;
+        $this->assertEquals($subtotalEsperado, (float) $factura->fresh()->subtotal);
+        $this->get("/facturas/{$factura->factura_id}")->assertOk()->assertSee('25%');
+        $promoMayor->update(['porcentaje_descuento' => 50]);
+        $this->assertSame(25, $factura->servicios()->firstOrFail()->descuento_porcentaje);
+        $this->assertEquals($subtotalEsperado, (float) $factura->fresh()->subtotal);
+
+        $this->actingAs($this->cliente)->get('/promociones')->assertOk()->assertSee('Descuento de prueba');
+        $this->get('/admin/promociones')->assertForbidden();
+    }
+
+    public function test_el_cliente_puede_guardar_y_quitar_servicios_favoritos(): void
+    {
+        $servicio = Servicio::where('activo', true)->firstOrFail();
+        $this->actingAs($this->cliente)
+            ->post("/favoritos/servicios/{$servicio->servicio_id}")
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('cliente_servicio_favorito', [
+            'cliente_id' => $this->cliente->cliente->cliente_id,
+            'servicio_id' => $servicio->servicio_id,
+        ]);
+        $this->get('/favoritos')->assertOk()->assertSee($servicio->nombre);
+
+        $this->delete("/favoritos/servicios/{$servicio->servicio_id}")->assertRedirect();
+        $this->assertDatabaseMissing('cliente_servicio_favorito', [
+            'cliente_id' => $this->cliente->cliente->cliente_id,
+            'servicio_id' => $servicio->servicio_id,
+        ]);
     }
 
     public function test_el_administrador_crea_personal_y_no_puede_quitarse_su_rol(): void

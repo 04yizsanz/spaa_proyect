@@ -7,13 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-
-
 class Empleado extends Model
 {
     use HasFactory;
     use SoftDeletes;
-
 
     /**
      * Nombre de la tabla asociada.
@@ -55,5 +52,15 @@ class Empleado extends Model
     public function citas(): HasMany
     {
         return $this->hasMany(Cita::class, 'empleado_id', 'empleado_id');
+    }
+
+    public function solicitudesCambio(): HasMany
+    {
+        return $this->hasMany(SolicitudCambio::class, 'empleado_id', 'empleado_id');
+    }
+
+    public function favoritosDeClientes(): HasMany
+    {
+        return $this->hasMany(EmpleadoFavorito::class, 'empleado_id', 'empleado_id');
     }
 }

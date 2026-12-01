@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Facturas. subtotal y total los calcula siempre el servidor:
- *   subtotal = Σ (cantidad × precio_unitario) de su detalle
+ *   subtotal = Σ (cantidad × precio neto histórico) de su detalle
  *   total    = subtotal + impuestos
  *
  * Las facturas no se eliminan (FacturaPolicy): este servicio no ofrece
@@ -94,8 +94,14 @@ class FacturaService
     public function recalcularTotales(Factura $factura): Factura
     {
         $subtotalCentimos = $factura->servicios()
-            ->get(['cantidad', 'precio_unitario'])
-            ->sum(fn ($linea) => (int) $linea->cantidad * (int) round(((float) $linea->precio_unitario) * 100));
+            ->get(['cantidad', 'precio_unitario', 'descuento_porcentaje'])
+            ->sum(function ($linea) {
+                $precioCentimos = (int) round(((float) $linea->precio_unitario) * 100);
+                $descuento = (int) ($linea->descuento_porcentaje ?? 0);
+                $precioNetoCentimos = (int) round($precioCentimos * (100 - $descuento) / 100);
+
+                return (int) $linea->cantidad * $precioNetoCentimos;
+            });
 
         $impuestosCentimos = (int) round(((float) $factura->impuestos) * 100);
 

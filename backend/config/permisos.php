@@ -21,7 +21,11 @@
 |   clientes.ver            Directorio completo de clientes.
 |   clientes.gestionar      Crear, editar y eliminar clientes.
 |   clientes.propio         Consultar el propio perfil de cliente.
-|   citas.ver_todas         Agenda completa (solo lectura).
+|   clientes.ver_asignados  Consultar clientes con citas asignadas al empleado.
+|   citas.ver_todas         Agenda completa.
+|   citas.ver_asignadas     Consultar citas asignadas al empleado.
+|   citas.estado_servicio  Iniciar y completar citas asignadas.
+|   solicitudes.cambio.crear Enviar solicitudes de cambios laborales.
 |   citas.gestionar         Crear y editar cualquier cita, reasignarla y cambiar su estado.
 |   citas.eliminar          Eliminar citas.
 |   citas.propias           Consultar, agendar y cancelar las propias citas.
@@ -63,15 +67,30 @@ return [
             'empleados.ver_contacto',
         ],
 
-        // Consultan la agenda sin modificarla. Sin salarios ni finanzas.
+        // Solo acceden a sus citas y a los clientes relacionados con ellas.
         'Estilista' => [
-            'citas.ver_todas',
+            'citas.ver_asignadas',
+            'citas.estado_servicio',
+            'clientes.ver_asignados',
+            'solicitudes.cambio.crear',
             'servicios.ver',
             'empleados.ver',
         ],
 
         'Esteticista' => [
-            'citas.ver_todas',
+            'citas.ver_asignadas',
+            'citas.estado_servicio',
+            'clientes.ver_asignados',
+            'solicitudes.cambio.crear',
+            'servicios.ver',
+            'empleados.ver',
+        ],
+
+        'Manicurista' => [
+            'citas.ver_asignadas',
+            'citas.estado_servicio',
+            'clientes.ver_asignados',
+            'solicitudes.cambio.crear',
             'servicios.ver',
             'empleados.ver',
         ],
@@ -80,6 +99,7 @@ return [
         'Cliente' => [
             'clientes.propio',
             'citas.propias',
+            'citas.calificar',
             'pagos.propios',
             'facturas.propias',
             'servicios.ver',

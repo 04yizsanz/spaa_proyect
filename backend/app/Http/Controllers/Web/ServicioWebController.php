@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Servicio\StoreServicioRequest;
 use App\Http\Requests\Servicio\UpdateServicioRequest;
 use App\Models\Servicio;
+use App\Models\Promocion;
 use App\Services\ServicioService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -35,7 +36,21 @@ class ServicioWebController extends Controller
             'porPagina' => 18,
         ]);
 
-        return view('services.index', compact('servicios', 'puedeGestionar'));
+        $esCliente = $request->user()->esCliente();
+        $promociones = Promocion::vigentes()->get();
+        $servicios->getCollection()->each(function (Servicio $servicio) use ($promociones): void {
+            $servicio->setAttribute('promocion_vigente', $promociones
+                ->filter(fn (Promocion $promocion) => $promocion->servicio_id === null
+                    || (int) $promocion->servicio_id === (int) $servicio->servicio_id)
+                ->sortByDesc('porcentaje_descuento')
+                ->first());
+        });
+
+        $favoritosServicioIds = $esCliente
+            ? $request->user()->cliente?->serviciosFavoritos()->pluck('servicio_id')->map(fn ($id) => (int) $id)->all() ?? []
+            : [];
+
+        return view('services.index', compact('servicios', 'puedeGestionar', 'esCliente', 'favoritosServicioIds'));
     }
 
     /** GET /servicios/nuevo */
@@ -68,7 +83,14 @@ class ServicioWebController extends Controller
             abort(404);
         }
 
-        return view('services.show', ['servicio' => $registro]);
+        $registro->setAttribute('promocion_vigente', $registro->activo
+            ? Promocion::mejorVigenteParaServicio((int) $registro->servicio_id)
+            : null);
+        $esFavorito = $request->user()->esCliente()
+            && $request->user()->cliente?->serviciosFavoritos()
+                ->where('servicio_id', $registro->servicio_id)->exists();
+
+        return view('services.show', ['servicio' => $registro, 'esFavorito' => $esFavorito]);
     }
 
     /** GET /servicios/{id}/editar */

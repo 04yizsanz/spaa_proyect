@@ -47,7 +47,12 @@ class AuthController extends Controller
         // Buscar usuario activo por email usando el servicio
         $usuario = $this->usuarioService->getByEmail($request->email);
 
-        if (! $usuario || ! Hash::check($request->password, $usuario->password)) {
+        $contraseñaValida = $usuario
+            && $usuario->password !== null
+            && password_get_info($usuario->password)['algoName'] !== 'unknown'
+            && Hash::check($request->password, $usuario->password);
+
+        if (! $contraseñaValida) {
             return back()
                 ->withInput($request->only('email'))
                 ->withErrors(['email' => 'Las credenciales no coinciden con nuestros registros.']);

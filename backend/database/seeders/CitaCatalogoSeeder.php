@@ -13,22 +13,22 @@ class CitaCatalogoSeeder extends Seeder
 
         $empleados = [
             [
-                'nombre' => 'Jessica',
-                'apellido' => 'Gómez',
-                'documento' => '1010000001',
-                'correo' => 'jessica.estilista@salon.com',
-                'telefono' => '3101000001',
+                'nombre' => 'Andrés',
+                'apellido' => 'Martínez',
+                'documento' => '1001001003',
+                'correo' => 'andres.martinez@ashaspa.com',
+                'telefono' => '3001001003',
                 'rol' => 'estilista',
                 'salario' => 1800000,
                 'fecha_contratacion' => '2024-01-15',
                 'disponibilidad' => true,
             ],
             [
-                'nombre' => 'Andrea',
-                'apellido' => 'Rojas',
-                'documento' => '1010000002',
-                'correo' => 'andrea.esteticista@salon.com',
-                'telefono' => '3101000002',
+                'nombre' => 'Sofía',
+                'apellido' => 'López',
+                'documento' => '1001001004',
+                'correo' => 'sofia.lopez@ashaspa.com',
+                'telefono' => '3001001004',
                 'rol' => 'Estetisista',
                 'salario' => 1900000,
                 'fecha_contratacion' => '2024-03-10',
@@ -38,7 +38,7 @@ class CitaCatalogoSeeder extends Seeder
                 'nombre' => 'Sandra',
                 'apellido' => 'Pérez',
                 'documento' => '1010000003',
-                'correo' => 'sandra.estilista@salon.com',
+                'correo' => 'sandra.perez@ashaspa.com',
                 'telefono' => '3101000003',
                 'rol' => 'estilista',
                 'salario' => 1750000,
@@ -49,7 +49,7 @@ class CitaCatalogoSeeder extends Seeder
                 'nombre' => 'Camila',
                 'apellido' => 'Torres',
                 'documento' => '1010000004',
-                'correo' => 'camila.recepcion@salon.com',
+                'correo' => 'camila.torres@ashaspa.com',
                 'telefono' => '3101000004',
                 'rol' => 'recepcionista',
                 'salario' => 1600000,
@@ -60,7 +60,7 @@ class CitaCatalogoSeeder extends Seeder
                 'nombre' => 'Daniel',
                 'apellido' => 'Vargas',
                 'documento' => '1010000005',
-                'correo' => 'daniel.administrador@salon.com',
+                'correo' => 'daniel.vargas@ashaspa.com',
                 'telefono' => '3101000005',
                 'rol' => 'administrador',
                 'salario' => 2200000,
@@ -70,9 +70,9 @@ class CitaCatalogoSeeder extends Seeder
             [
                 'nombre' => 'Valentina',
                 'apellido' => 'Morales',
-                'documento' => '1010000006',
-                'correo' => 'valentina.manicurista@salon.com',
-                'telefono' => '3101000006',
+                'documento' => '1010000007',
+                'correo' => 'valentina.morales@ashaspa.com',
+                'telefono' => '3000000007',
                 'rol' => 'manicurista',
                 'salario' => 1700000,
                 'fecha_contratacion' => '2024-05-01',
@@ -89,6 +89,7 @@ class CitaCatalogoSeeder extends Seeder
                 DB::table('empleados')
                     ->where('empleado_id', $existente->empleado_id)
                     ->update($empleado + ['deleted_at' => null, 'updated_at' => $now]);
+
                 continue;
             }
 
@@ -132,6 +133,7 @@ class CitaCatalogoSeeder extends Seeder
                         'deleted_at' => null,
                         'updated_at' => $now,
                     ]);
+
                 continue;
             }
 

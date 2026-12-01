@@ -3,7 +3,9 @@
 @section('title', 'Clientes')
 
 @section('content')
-<x-page-header title="Clientes" subtitle="Personas registradas en el spa.">
+@php $clientesAsignados = auth()->user()->tienePermiso('clientes.ver_asignados'); @endphp
+<x-page-header :title="$clientesAsignados ? 'Consultar clientes' : 'Clientes'"
+               :subtitle="$clientesAsignados ? 'Clientes con citas asignadas a tu perfil.' : 'Personas registradas en el spa.'">
     @can('create', App\Models\Cliente::class)
         <x-button :href="route('clientes.create')">Nuevo cliente</x-button>
     @endcan
@@ -22,8 +24,10 @@
     <x-table label="Lista de clientes" :paginator="$clientes">
         <x-slot:head>
             <th scope="col">Cliente</th>
-            <th scope="col" class="hidden sm:table-cell">Documento</th>
-            <th scope="col" class="hidden md:table-cell">Correo</th>
+            @unless ($clientesAsignados)
+                <th scope="col" class="hidden sm:table-cell">Documento</th>
+                <th scope="col" class="hidden md:table-cell">Correo</th>
+            @endunless
             <th scope="col" class="hidden lg:table-cell">Teléfono</th>
             <th scope="col"><span class="sr-only">Acciones</span></th>
         </x-slot:head>
@@ -37,8 +41,10 @@
                         <span class="font-medium text-ink hover:text-primary">{{ $cliente->usuario?->nombre }} {{ $cliente->usuario?->apellido }}</span>
                     </a>
                 </td>
-                <td class="hidden sm:table-cell tabular-nums">{{ $cliente->usuario?->documento ?? '—' }}</td>
-                <td class="hidden md:table-cell">{{ $cliente->usuario?->email ?? '—' }}</td>
+                @unless ($clientesAsignados)
+                    <td class="hidden sm:table-cell tabular-nums">{{ $cliente->usuario?->documento ?? '—' }}</td>
+                    <td class="hidden md:table-cell">{{ $cliente->usuario?->email ?? '—' }}</td>
+                @endunless
                 <td class="hidden lg:table-cell">{{ $cliente->usuario?->telefono ?? '—' }}</td>
                 <td class="text-right"><a href="{{ route('clientes.show', $cliente->cliente_id) }}" class="enlace text-sm">Ver</a></td>
             </tr>

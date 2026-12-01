@@ -76,9 +76,9 @@ Se buscó en rutas, controladores, servicios, repositorios, modelos, vistas, com
 | Asunto | Cómo verificarlo |
 | --- | --- |
 | Resultado de las pruebas automatizadas. `tests/Feature/ExampleTest.php` L15–17 espera estado 200 en `/`, ruta que exige sesión. | Ejecutar `docker compose exec app php artisan test` y registrar el resultado |
-| Si un Estilista o Esteticista puede editar citas desde la web | Prueba manual con `andres.estilista@example.com` en `/citas/{id}/editar` |
+| Si un Estilista o Esteticista puede editar citas desde la web | Prueba manual con `andres.martinez@ashaspa.com` en `/citas/{id}/editar` |
 | Si un Cliente ve citas de otros clientes en la página de inicio | Prueba manual con una cuenta registrada como Cliente |
-| Si Estilista o Esteticista ven documento, correo y teléfono del personal en la web | Prueba manual con `andres.estilista@example.com` en `/empleados` |
+| Si Estilista o Esteticista ven documento, correo y teléfono del personal en la web | Prueba manual con `andres.martinez@ashaspa.com` en `/empleados` |
 | Efecto de eliminar un rol que tiene usuarios (`DELETE /api/roles/{id}`), dado que `usuarios.rol_id` tiene `onDelete('restrict')` | Prueba en un entorno de pruebas con datos sembrados |
 | Efecto de eliminar un usuario (`DELETE /api/usuarios/{id}`) sobre su ficha de cliente, sus citas y sus pagos, según las llaves foráneas en cascada y `restrictOnDelete` | Prueba en un entorno de pruebas |
 | Si `app:make-administrator` aparece en `php artisan list` sin registro manual | Ejecutar `docker compose exec app php artisan list` |
@@ -104,3 +104,4 @@ Estas observaciones describen el comportamiento actual del código, según su le
 | OBS-08 | `empleados.rol` (cargo, con el valor `Estetisista`) y la tabla `roles` (acceso, con `Esteticista`) son conceptos distintos sin vínculo. | migración `04_empleado_table.php` L26–31; `RolSeeder.php` |
 | OBS-09 | Las cuentas sembradas son de personal y también tienen ficha de cliente; no se siembra ninguna cuenta Cliente ni Administrador. | `backend/database/seeders/DatabaseSeeder.php` L37–105 |
 | OBS-10 | phpMyAdmin inicia sesión automáticamente con las credenciales de la aplicación (limitado a `127.0.0.1`). | `docker-compose.yml` L46–51 |
+| OBS-11 | El inventario añadido por el seeder es ficticio, está marcado `[DEMO]` y no representa compras, existencias ni proveedores reales del spa. | `backend/database/seeders/InventarioDemostracionSeeder.php` |
