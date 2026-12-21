@@ -15,7 +15,7 @@ class PerfilEmpleadoWebController extends Controller
     public function edit(Request $request)
     {
         $usuario = $request->user();
-        $empleado = $usuario->tienePermiso('citas.ver_asignadas')
+        $empleado = $usuario->esEmpleadoAgenda()
             ? $usuario->empleado
             : null;
 
@@ -96,7 +96,7 @@ class PerfilEmpleadoWebController extends Controller
 
     private function empleadoDe(Request $request): Empleado
     {
-        abort_unless($request->user()->tienePermiso('citas.ver_asignadas'), 403);
+        abort_unless($request->user()->esEmpleadoAgenda(), 403);
 
         return $request->user()->empleado ?? abort(404, 'No hay una ficha de personal vinculada a esta cuenta.');
     }

@@ -20,7 +20,7 @@ interface CitaInterface extends BaseInterface
     public function getByEmpleado(int $empleadoId): Collection;
 
     /**
-     * Obtener citas filtradas por estado (ej. pendiente, confirmada, cancelada).
+     * Obtener citas filtradas por estado (ej. pendiente, confirmada, rechazada).
      */
     public function getByEstado(string $estado): Collection;
 
@@ -45,9 +45,15 @@ interface CitaInterface extends BaseInterface
     public function buscarVisible(int $id, Usuario $usuario): ?Cita;
 
     /**
-     * Indica si el empleado ya tiene una cita no cancelada en esa fecha y hora.
+     * Indica si la cita se superpone con otra reserva activa del empleado.
      */
-    public function existeCitaEnHorario(int $empleadoId, string $fecha, string $hora, ?int $exceptoCitasId = null): bool;
+    public function existeCitaEnHorario(
+        int $empleadoId,
+        string $fecha,
+        string $hora,
+        int $servicioId,
+        ?int $exceptoCitasId = null
+    ): bool;
 
     /**
      * Siguiente código de cita disponible (incluye citas eliminadas lógicamente).

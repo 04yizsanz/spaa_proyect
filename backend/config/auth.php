@@ -67,10 +67,6 @@ return [
             'model' => env('AUTH_MODEL', Usuario::class),
         ],
 
-        // 'users' => [
-        //     'driver' => 'database',
-        //     'table' => 'users',
-        // ],
     ],
 
     /*

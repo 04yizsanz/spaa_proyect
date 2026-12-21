@@ -27,13 +27,14 @@ use InvalidArgumentException;
  *  - Cliente: ve y agenda solo sus citas; nacen 'pendiente'; puede editar una
  *    cita mientras esté pendiente y cancelarla.
  *  - Recepcionista / Administrador ('citas.gestionar'): gestionan toda la agenda.
- *  - Personal ('citas.ver_asignadas'): consulta y atiende sus citas asignadas.
+ *  - Personal ('citas.ver_asignadas'): consulta y atiende sus citas autorizadas asignadas.
  */
 class CitaWebController extends Controller
 {
     public const ESTADOS = [
         'pendiente' => 'Pendiente',
         'confirmada' => 'Confirmada',
+        'rechazada' => 'Rechazada',
         'en_proceso' => 'En proceso',
         'completada' => 'Completada',
         'cancelada' => 'Cancelada',
@@ -165,6 +166,37 @@ class CitaWebController extends Controller
         }
 
         return back()->with('success', 'La cita fue cancelada.');
+    }
+
+    /** PATCH /citas/{id}/confirmar — confirma una cita pendiente desde la agenda */
+    public function confirmar(Request $request, int $id)
+    {
+        $cita = $this->buscar($id, $request);
+
+        Gate::authorize('cambiarEstado', [$cita, 'confirmada']);
+
+        try {
+            $this->citaService->resolverSolicitud($cita, 'confirmada', $request->user());
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'La cita fue confirmada.');
+    }
+
+    /** PATCH /citas/{id}/rechazar — rechaza una solicitud pendiente desde la agenda */
+    public function rechazar(Request $request, int $id)
+    {
+        $cita = $this->buscar($id, $request);
+        Gate::authorize('cambiarEstado', [$cita, 'rechazada']);
+
+        try {
+            $this->citaService->resolverSolicitud($cita, 'rechazada', $request->user());
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'La solicitud de cita fue rechazada.');
     }
 
     /** GET /citas/{id} */

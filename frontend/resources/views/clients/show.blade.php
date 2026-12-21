@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @php $nombre = trim(($cliente->usuario?->nombre ?? '') . ' ' . ($cliente->usuario?->apellido ?? '')); @endphp
-@php $clientesAsignados = auth()->user()->tienePermiso('clientes.ver_asignados'); @endphp
+@php $clientesAsignados = auth()->user()->esEmpleadoAgenda(); @endphp
 
 @section('title', $nombre)
 

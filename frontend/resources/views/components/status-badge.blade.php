@@ -2,7 +2,7 @@
     Componente: <x-status-badge>
     Estado de un registro con color Y texto (accesible, WCAG).
 
-    Acepta estados de citas (pendiente, confirmada, completada, cancelada),
+    Acepta estados de citas (pendiente, confirmada, en_proceso, completada, cancelada, rechazada),
     de pagos (aprobado, rechazado), de inventario (entrada, salida)
     y booleanos (activo/inactivo, true/false, 1/0).
 

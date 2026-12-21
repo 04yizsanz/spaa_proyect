@@ -15,6 +15,8 @@ class Cita extends Model
     use HasFactory;
     use SoftDeletes;
 
+    public const ESTADOS_VISIBLES_EMPLEADO = ['confirmada', 'en_proceso', 'completada'];
+
     /**
      * Nombre de la tabla asociada.
      */
@@ -100,7 +102,8 @@ class Cita extends Model
 
             return $empleadoId === null
                 ? $query->whereRaw('1 = 0')
-                : $query->where($this->qualifyColumn('empleado_id'), $empleadoId);
+                : $query->where($this->qualifyColumn('empleado_id'), $empleadoId)
+                    ->whereIn($this->qualifyColumn('estado'), self::ESTADOS_VISIBLES_EMPLEADO);
         }
 
         $clienteId = $usuario->cliente?->cliente_id;

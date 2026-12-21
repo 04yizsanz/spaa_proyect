@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 /**
  * Reglas de acceso a citas (las mismas para la web y la API):
  *  - 'citas.ver_todas'  → consulta toda la agenda.
- *  - 'citas.ver_asignadas' → consulta citas propias y sus clientes.
+ *  - 'citas.ver_asignadas' → consulta citas autorizadas asignadas y sus clientes.
  *  - 'citas.estado_servicio' → inicia y completa solo citas asignadas.
  *  - 'citas.gestionar'  → crea y edita cualquier cita, la reasigna y cambia su estado.
  *  - 'citas.eliminar'   → elimina citas.
@@ -171,7 +171,8 @@ class CitaPolicy
 
         return $usuario->tienePermiso('citas.ver_asignadas')
             && $empleadoId !== null
-            && (int) $cita->empleado_id === (int) $empleadoId;
+            && (int) $cita->empleado_id === (int) $empleadoId
+            && in_array($cita->estado, Cita::ESTADOS_VISIBLES_EMPLEADO, true);
     }
 
     private function transicionServicioPermitida(Cita $cita, string $estado): bool

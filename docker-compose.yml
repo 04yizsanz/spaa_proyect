@@ -6,11 +6,14 @@ services:
     container_name: c_laravel
     ports:
       - "8000:8000"
+    # PHP's built-in server only starts workers when automatic reload is disabled.
+    environment:
+      PHP_CLI_SERVER_WORKERS: ${PHP_CLI_SERVER_WORKERS:-4}
     volumes:
       - .:/var/www/html
       - vendor:/var/www/html/backend/vendor
     working_dir: /var/www/html/backend
-    command: php artisan serve --host=0.0.0.0 --port=8000
+    command: php artisan serve --no-reload --host=0.0.0.0 --port=8000
     depends_on:
       db:
         condition: service_healthy

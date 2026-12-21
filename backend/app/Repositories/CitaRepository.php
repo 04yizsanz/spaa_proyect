@@ -3,9 +3,11 @@
 namespace App\Repositories;
 
 use App\Models\Cita;
+use App\Models\Servicio;
 use App\Models\Usuario;
 use App\Interfaces\CitaInterface;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 
 class CitaRepository extends BaseRepository implements CitaInterface
 {
@@ -79,15 +81,37 @@ class CitaRepository extends BaseRepository implements CitaInterface
         return $this->model->newQuery()->visiblePara($usuario)->find($id);
     }
 
-    public function existeCitaEnHorario(int $empleadoId, string $fecha, string $hora, ?int $exceptoCitasId = null): bool
+    public function existeCitaEnHorario(
+        int $empleadoId,
+        string $fecha,
+        string $hora,
+        int $servicioId,
+        ?int $exceptoCitasId = null
+    ): bool
     {
+        $servicioSolicitado = Servicio::withTrashed()->findOrFail($servicioId);
+        $inicioSolicitado = Carbon::parse($fecha.' '.$hora);
+        $finSolicitado = $inicioSolicitado->copy()->addMinutes($servicioSolicitado->duracion_min);
+
         return $this->model->newQuery()
+            ->with(['servicio' => fn ($query) => $query->withTrashed()])
             ->where('empleado_id', $empleadoId)
             ->whereDate('fecha', $fecha)
-            ->where('hora', $hora)
-            ->where('estado', '!=', 'cancelada')
+            ->whereNotIn('estado', ['cancelada', 'rechazada'])
             ->when($exceptoCitasId !== null, fn ($query) => $query->whereKeyNot($exceptoCitasId))
-            ->exists();
+            ->get(['citas_id', 'fecha', 'hora', 'servicio_id'])
+            ->contains(function (Cita $cita) use ($inicioSolicitado, $finSolicitado): bool {
+                $duracion = $cita->servicio?->duracion_min;
+
+                if ($duracion === null || $duracion <= 0) {
+                    return true;
+                }
+
+                $inicioExistente = Carbon::parse($cita->fecha->toDateString().' '.$cita->hora);
+                $finExistente = $inicioExistente->copy()->addMinutes($duracion);
+
+                return $inicioExistente->lt($finSolicitado) && $inicioSolicitado->lt($finExistente);
+            });
     }
 
     public function siguienteCodigo(): int

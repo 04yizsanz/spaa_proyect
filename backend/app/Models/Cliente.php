@@ -76,7 +76,9 @@ class Cliente extends Model
 
             return $empleadoId === null
                 ? $query->whereRaw('1 = 0')
-                : $query->whereHas('citas', fn (Builder $citas) => $citas->where('empleado_id', $empleadoId));
+                : $query->whereHas('citas', fn (Builder $citas) => $citas
+                    ->where('empleado_id', $empleadoId)
+                    ->whereIn('estado', Cita::ESTADOS_VISIBLES_EMPLEADO));
         }
 
         return $query->whereRaw('1 = 0');

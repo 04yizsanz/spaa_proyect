@@ -35,7 +35,7 @@ class UpdateCitaRequest extends FormRequest
 
             'estado' => [
                 'sometimes',
-                'in:pendiente,confirmada,completada,cancelada',
+                'in:pendiente,confirmada,completada,cancelada,rechazada',
             ],
 
             'cliente_id' => [

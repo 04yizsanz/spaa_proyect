@@ -4,13 +4,17 @@ namespace App\Services;
 
 use App\Interfaces\CitaInterface;
 use App\Models\Cita;
+use App\Models\Empleado;
 use App\Models\Usuario;
+use App\Notifications\CitaConfirmadaNotification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * Reglas de negocio de citas, compartidas por la API y la web.
@@ -78,22 +82,71 @@ class CitaService
 
         $data['hora'] = $this->normalizarHora($data['hora']);
 
-        if ($data['estado'] !== 'cancelada') {
-            $this->verificarDisponibilidad((int) $data['empleado_id'], $data['fecha'], $data['hora']);
+        if ($this->reservaHorario($data['estado'])) {
+            return DB::transaction(function () use ($data): Cita {
+                $empleadoId = (int) $data['empleado_id'];
+                $this->bloquearEmpleadoDisponible($empleadoId);
+                $this->verificarDisponibilidad(
+                    $empleadoId,
+                    $data['fecha'],
+                    $data['hora'],
+                    (int) $data['servicio_id']
+                );
+
+                return $this->crearConCodigo($data);
+            });
         }
 
         return $this->crearConCodigo($data);
     }
 
     /**
-     * Se asume que CitaPolicy::update ya autorizó la edición de la cita.
-     *
-     * @throws AuthorizationException si se intenta reasignar, cambiar el código o usar un estado no permitido.
-     * @throws InvalidArgumentException si el empleado ya tiene una cita en ese horario.
+     * @throws AuthorizationException si la edición o el cambio de estado no está permitido.
+     * @throws InvalidArgumentException si la cita entra en conflicto con otra reserva.
      */
     public function actualizar(Cita $cita, array $data, Usuario $actor): Cita
     {
+        return DB::transaction(function () use ($cita, $data, $actor): Cita {
+            $citaBloqueada = Cita::query()->lockForUpdate()->findOrFail($cita->getKey());
+
+            return $this->actualizarBloqueado($citaBloqueada, $data, $actor);
+        });
+    }
+
+    /**
+     * Resuelve una solicitud pendiente como confirmada o rechazada.
+     */
+    public function resolverSolicitud(Cita $cita, string $estado, Usuario $actor): Cita
+    {
+        if (! in_array($estado, ['confirmada', 'rechazada'], true)) {
+            throw new InvalidArgumentException('La decisión de la solicitud no es válida.');
+        }
+
+        return DB::transaction(function () use ($cita, $estado, $actor): Cita {
+            $citaBloqueada = Cita::query()->lockForUpdate()->findOrFail($cita->getKey());
+
+            if ($citaBloqueada->estado !== 'pendiente') {
+                throw new InvalidArgumentException('Solo se pueden resolver solicitudes pendientes.');
+            }
+
+            Gate::forUser($actor)->authorize('cambiarEstado', [$citaBloqueada, $estado]);
+
+            return $this->actualizarBloqueado($citaBloqueada, ['estado' => $estado], $actor);
+        });
+    }
+
+    private function actualizarBloqueado(Cita $cita, array $data, Usuario $actor): Cita
+    {
+        if (array_key_exists('estado', $data) && $data['estado'] === null) {
+            unset($data['estado']);
+        }
+
         $gate = Gate::forUser($actor);
+
+        $soloCambiaEstado = array_keys($data) === ['estado'];
+        if (! $soloCambiaEstado || ! $gate->allows('cambiarEstado', [$cita, $data['estado']])) {
+            $gate->authorize('update', $cita);
+        }
 
         if (array_key_exists('cliente_id', $data) && (int) $data['cliente_id'] !== (int) $cita->cliente_id) {
             $gate->authorize('reasignar', $cita);
@@ -117,18 +170,34 @@ class CitaService
         $empleadoId = (int) ($data['empleado_id'] ?? $cita->empleado_id);
         $fecha = Carbon::parse($data['fecha'] ?? $cita->fecha)->toDateString();
         $hora = $data['hora'] ?? $horaActual;
+        $servicioId = (int) ($data['servicio_id'] ?? $cita->servicio_id);
         $estado = $data['estado'] ?? $cita->estado;
 
         $cambiaHorario = $empleadoId !== (int) $cita->empleado_id
             || $fecha !== $cita->fecha?->toDateString()
-            || $hora !== $horaActual;
-        $seReactiva = $cita->estado === 'cancelada' && $estado !== 'cancelada';
+            || $hora !== $horaActual
+            || $servicioId !== (int) $cita->servicio_id;
+        $seReactiva = in_array($cita->estado, ['cancelada', 'rechazada'], true)
+            && $this->reservaHorario($estado);
+        $seAprueba = $cita->estado === 'pendiente' && $estado === 'confirmada';
 
-        if (($cambiaHorario || $seReactiva) && $estado !== 'cancelada') {
-            $this->verificarDisponibilidad($empleadoId, $fecha, $hora, (int) $cita->getKey());
+        if ($this->reservaHorario($estado) && ($cambiaHorario || $seReactiva || $seAprueba)) {
+            $this->bloquearEmpleadoDisponible($empleadoId);
+            $this->verificarDisponibilidad(
+                $empleadoId,
+                $fecha,
+                $hora,
+                $servicioId,
+                (int) $cita->getKey()
+            );
         }
 
+        $estadoAnterior = $cita->estado;
         $cita->update($data);
+
+        if ($estado === 'confirmada' && $estadoAnterior !== 'confirmada') {
+            $this->notificarConfirmacionAlConfirmar($cita);
+        }
 
         return $cita->fresh();
     }
@@ -193,13 +262,47 @@ class CitaService
         }
     }
 
-    private function verificarDisponibilidad(int $empleadoId, string $fecha, string $hora, ?int $exceptoCitasId = null): void
+    private function verificarDisponibilidad(
+        int $empleadoId,
+        string $fecha,
+        string $hora,
+        int $servicioId,
+        ?int $exceptoCitasId = null
+    ): void
     {
         $fecha = Carbon::parse($fecha)->toDateString();
 
-        if ($this->citaRepository->existeCitaEnHorario($empleadoId, $fecha, $hora, $exceptoCitasId)) {
-            throw new InvalidArgumentException('El empleado ya tiene una cita agendada en ese horario.');
+        if ($this->citaRepository->existeCitaEnHorario($empleadoId, $fecha, $hora, $servicioId, $exceptoCitasId)) {
+            throw new InvalidArgumentException('El horario se superpone con otra cita del profesional seleccionado.');
         }
+    }
+
+    private function bloquearEmpleadoDisponible(int $empleadoId): void
+    {
+        $empleado = Empleado::query()->lockForUpdate()->find($empleadoId);
+
+        if ($empleado === null || ! $empleado->disponibilidad) {
+            throw new InvalidArgumentException('El profesional seleccionado no está disponible.');
+        }
+    }
+
+    private function reservaHorario(string $estado): bool
+    {
+        return ! in_array($estado, ['cancelada', 'rechazada'], true);
+    }
+
+    private function notificarConfirmacionAlConfirmar(Cita $cita): void
+    {
+        $cita->loadMissing(['cliente.usuario', 'servicio', 'empleado']);
+        $cliente = $cita->cliente?->usuario;
+
+        if ($cliente === null) {
+            throw new LogicException('No se pudo encontrar la cuenta del cliente para notificar la confirmación.');
+        }
+
+        DB::afterCommit(static function () use ($cliente, $cita): void {
+            $cliente->notify(new CitaConfirmadaNotification($cita));
+        });
     }
 
     /**

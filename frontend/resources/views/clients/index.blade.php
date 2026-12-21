@@ -3,7 +3,7 @@
 @section('title', 'Clientes')
 
 @section('content')
-@php $clientesAsignados = auth()->user()->tienePermiso('clientes.ver_asignados'); @endphp
+@php $clientesAsignados = auth()->user()->esEmpleadoAgenda(); @endphp
 <x-page-header :title="$clientesAsignados ? 'Consultar clientes' : 'Clientes'"
                :subtitle="$clientesAsignados ? 'Clientes con citas asignadas a tu perfil.' : 'Personas registradas en el spa.'">
     @can('create', App\Models\Cliente::class)

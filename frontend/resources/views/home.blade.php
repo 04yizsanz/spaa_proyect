@@ -313,60 +313,85 @@
     </x-card>
 
     <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(18rem,1fr)]">
-        <x-card padding="sm">
-            <div class="mb-4 flex items-center justify-between gap-4 px-2 pt-2">
-                <div>
-                    <h2 class="text-lg">Mis citas de hoy</h2>
-                    <p class="text-sm text-ink-muted">Agenda asignada a tu perfil</p>
-                </div>
-                <span class="rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">{{ $citasHoy->count() }} citas</span>
-            </div>
-
-            <div class="space-y-3">
-                @forelse ($citasHoy as $cita)
-                    <article class="rounded-xl border border-line p-4">
-                        <div class="flex flex-wrap items-start gap-3">
-                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary" aria-hidden="true">
-                                {{ mb_substr($cita->cliente?->usuario?->nombre ?? '?', 0, 1) }}{{ mb_substr($cita->cliente?->usuario?->apellido ?? '', 0, 1) }}
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <h3 class="font-serif text-lg">{{ $cita->cliente?->usuario?->nombre }} {{ $cita->cliente?->usuario?->apellido }}</h3>
-                                    <x-status-badge :status="$cita->estado" />
-                                </div>
-                                <p class="text-sm text-ink-muted">{{ $cita->cliente?->usuario?->telefono ?? 'Sin teléfono registrado' }}</p>
-                                <p class="mt-3 font-medium text-ink">{{ $cita->servicio?->nombre ?? 'Servicio' }}</p>
-                                <p class="text-sm text-ink-muted">{{ substr((string) $cita->hora, 0, 5) }} · {{ $cita->servicio?->duracion_min ?? '—' }} min</p>
-                            </div>
-                        </div>
-
-                        <div class="mt-4 flex flex-wrap gap-2">
-                            @if ($cita->estado === 'confirmada')
-                                <form method="POST" action="{{ route('citas.iniciar-servicio', $cita->citas_id) }}" class="flex-1">
-                                    @csrf
-                                    @method('PATCH')
-                                    <x-button type="submit" class="w-full">Iniciar servicio</x-button>
-                                </form>
-                            @elseif ($cita->estado === 'en_proceso')
-                                <form method="POST" action="{{ route('citas.completar-servicio', $cita->citas_id) }}" class="flex-1">
-                                    @csrf
-                                    @method('PATCH')
-                                    <x-button type="submit" variant="success" class="w-full">Completar servicio</x-button>
-                                </form>
-                            @endif
-                            @if ($cita->cliente && auth()->user()->can('view', $cita->cliente))
-                                <x-button :href="route('clientes.show', $cita->cliente->cliente_id)" variant="secondary">Ver cliente</x-button>
-                            @endif
-                        </div>
-                    </article>
-                @empty
-                    <div class="rounded-xl border border-dashed border-line-strong px-4 py-10 text-center">
-                        <p class="font-medium text-ink">No tienes citas asignadas para hoy</p>
-                        <p class="mt-1 text-sm text-ink-muted">Las citas aparecerán aquí cuando estén asignadas a tu perfil.</p>
+        <div class="space-y-6">
+            <x-card padding="sm">
+                <div class="mb-4 flex items-center justify-between gap-4 px-2 pt-2">
+                    <div>
+                        <h2 class="text-lg">Mis citas de hoy</h2>
+                        <p class="text-sm text-ink-muted">Agenda asignada a tu perfil</p>
                     </div>
-                @endforelse
-            </div>
-        </x-card>
+                    <span class="rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">{{ $citasHoy->count() }} citas</span>
+                </div>
+
+                <div class="space-y-3">
+                    @forelse ($citasHoy as $cita)
+                        <article class="rounded-xl border border-line p-4">
+                            <div class="flex flex-wrap items-start gap-3">
+                                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary" aria-hidden="true">
+                                    {{ mb_substr($cita->cliente?->usuario?->nombre ?? '?', 0, 1) }}{{ mb_substr($cita->cliente?->usuario?->apellido ?? '', 0, 1) }}
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <h3 class="font-serif text-lg">{{ $cita->cliente?->usuario?->nombre }} {{ $cita->cliente?->usuario?->apellido }}</h3>
+                                        <x-status-badge :status="$cita->estado" />
+                                    </div>
+                                    <p class="text-sm text-ink-muted">{{ $cita->cliente?->usuario?->telefono ?? 'Sin teléfono registrado' }}</p>
+                                    <p class="mt-3 font-medium text-ink">{{ $cita->servicio?->nombre ?? 'Servicio' }}</p>
+                                    <p class="text-sm text-ink-muted">{{ substr((string) $cita->hora, 0, 5) }} · {{ $cita->servicio?->duracion_min ?? '—' }} min</p>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 flex flex-wrap gap-2">
+                                @if ($cita->estado === 'confirmada')
+                                    <form method="POST" action="{{ route('citas.iniciar-servicio', $cita->citas_id) }}" class="flex-1">
+                                        @csrf
+                                        @method('PATCH')
+                                        <x-button type="submit" class="w-full">Iniciar servicio</x-button>
+                                    </form>
+                                @elseif ($cita->estado === 'en_proceso')
+                                    <form method="POST" action="{{ route('citas.completar-servicio', $cita->citas_id) }}" class="flex-1">
+                                        @csrf
+                                        @method('PATCH')
+                                        <x-button type="submit" variant="success" class="w-full">Completar servicio</x-button>
+                                    </form>
+                                @endif
+                                @if ($cita->cliente && auth()->user()->can('view', $cita->cliente))
+                                    <x-button :href="route('clientes.show', $cita->cliente->cliente_id)" variant="secondary">Ver cliente</x-button>
+                                @endif
+                            </div>
+                        </article>
+                    @empty
+                        <div class="rounded-xl border border-dashed border-line-strong px-4 py-10 text-center">
+                            <p class="font-medium text-ink">No tienes citas asignadas para hoy</p>
+                            <p class="mt-1 text-sm text-ink-muted">Las citas aparecerán aquí cuando estén asignadas a tu perfil.</p>
+                        </div>
+                    @endforelse
+                </div>
+            </x-card>
+
+            <x-card padding="sm">
+                <div class="mb-4 flex items-center justify-between gap-4 px-2 pt-2">
+                    <div>
+                        <h2 class="text-lg">Próximas citas</h2>
+                        <p class="text-sm text-ink-muted">Tus citas futuras asignadas</p>
+                    </div>
+                    <x-button :href="route('citas.index')" variant="secondary" size="sm">Ver todas</x-button>
+                </div>
+                <div class="space-y-3">
+                    @forelse ($proximasCitas as $cita)
+                        <a href="{{ route('citas.show', $cita->citas_id) }}" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4 transition hover:border-primary">
+                            <div class="min-w-0">
+                                <p class="font-medium text-ink">{{ $cita->cliente?->usuario?->nombre }} {{ $cita->cliente?->usuario?->apellido }}</p>
+                                <p class="text-sm text-ink-muted">{{ $cita->servicio?->nombre ?? 'Servicio' }} · {{ $cita->fecha->format('d/m/Y') }} · {{ substr((string) $cita->hora, 0, 5) }}</p>
+                            </div>
+                            <x-status-badge :status="$cita->estado" />
+                        </a>
+                    @empty
+                        <p class="rounded-xl border border-dashed border-line-strong px-4 py-8 text-center text-sm text-ink-muted">No tienes citas futuras asignadas.</p>
+                    @endforelse
+                </div>
+            </x-card>
+        </div>
 
         <x-card>
             <div class="mb-5">

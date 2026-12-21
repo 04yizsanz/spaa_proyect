@@ -95,13 +95,6 @@ class ClienteAreaWebController extends Controller
         return back()->with('success', 'Profesional quitado de tus favoritos.');
     }
 
-    public function vistaPrevia(Request $request)
-    {
-        $this->cliente($request);
-
-        return view('client.preview');
-    }
-
     private function cliente(Request $request): Cliente
     {
         abort_unless($request->user()->esCliente() && $request->user()->cliente, 403);

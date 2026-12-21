@@ -8,6 +8,7 @@
 - `docker-compose.yml` y `Dockerfile`: configuración de los servicios locales.
 
 Para iniciar los servicios desde la raíz del proyecto, ejecuta `docker compose up -d --build`.
+El servidor local usa `php artisan serve` con 4 workers (`PHP_CLI_SERVER_WORKERS`, configurable desde `.env`). En producción, ejecuta `docker compose exec app php artisan optimize` durante el despliegue y usa PHP-FPM/Nginx; `artisan serve` es solo para desarrollo.
 Para instalar las dependencias del backend, ejecuta `composer install --working-dir=backend`.
 Para compilar los recursos del frontend, ejecuta `npm --prefix frontend install` y luego `npm --prefix frontend run build`.
 El registro público solo crea cuentas de Cliente. Para asignar el único administrador, registra primero su cuenta y ejecuta `docker compose exec app php artisan app:make-administrator correo@ejemplo.com`, sustituyendo el correo por el de esa cuenta.
