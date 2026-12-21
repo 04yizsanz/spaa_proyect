@@ -63,6 +63,23 @@ class RecuperacionContrasenaTest extends TestCase
             ->assertOk()->assertSee('Crea tu nueva contraseña');
     }
 
+    public function test_las_pantallas_privadas_no_se_cachean_y_el_logout_impide_volver(): void
+    {
+        $this->actingAs($this->usuario);
+
+        $primeraCarga = $this->get('/');
+        $primeraCarga->assertOk();
+        $this->assertStringContainsString('no-store', $primeraCarga->headers->get('Cache-Control'));
+
+        $this->get('/')->assertOk();
+        $this->assertAuthenticatedAs($this->usuario);
+
+        $this->post('/logout')->assertRedirect('/login');
+        $this->assertGuest();
+        $this->get('/')->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
     public function test_flujo_completo_cambia_la_contrasena_y_permite_entrar(): void
     {
         Notification::fake();

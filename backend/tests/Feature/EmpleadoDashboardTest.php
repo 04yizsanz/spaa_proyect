@@ -101,6 +101,29 @@ class EmpleadoDashboardTest extends TestCase
         $this->assertDatabaseHas('citas', ['citas_id' => $citaAjena->citas_id, 'estado' => 'confirmada']);
     }
 
+    public function test_el_empleado_ve_sus_citas_futuras_en_el_panel(): void
+    {
+        $manicurista = $this->crearUsuario('Manicurista', 'valentina@ashaspa.com');
+        $empleado = $this->crearEmpleado($manicurista, 'manicurista');
+        $cliente = $this->crearCliente('cliente.futuro@ashaspa.com', 'CLI-FUTURO', 'Ana', 'Futura');
+        $servicio = Servicio::create([
+            'nombre' => 'Manicure futura',
+            'duracion_min' => 60,
+            'precio' => 55000,
+            'activo' => true,
+        ]);
+        $cita = $this->crearCita($cliente, $empleado, $servicio, 1003);
+        $cita->update(['fecha' => now()->addDay()->toDateString()]);
+
+        $this->actingAs($manicurista)
+            ->get('/')
+            ->assertOk()
+            ->assertSee('Próximas citas')
+            ->assertSee('Ana Futura')
+            ->assertSee('Manicure futura')
+            ->assertSee(route('citas.show', $cita->citas_id));
+    }
+
     private function crearUsuario(string $rolNombre, string $email): Usuario
     {
         $rol = Rol::firstOrCreate(

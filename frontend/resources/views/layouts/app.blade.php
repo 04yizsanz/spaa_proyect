@@ -8,7 +8,7 @@
     {{-- Cada vista puede personalizar el título con @section('title') --}}
     <title>@yield('title', 'Inicio') — Asha Spa</title>
 
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite('resources/css/app.css')
 </head>
 
 <body class="flex min-h-screen flex-col">
@@ -28,7 +28,7 @@
     @php
         $usuario = auth()->user();
         $esCliente = $usuario->esCliente();
-        $esEmpleadoAgenda = in_array($usuario->rol?->nombre, ['Estilista', 'Esteticista', 'Manicurista'], true);
+        $esEmpleadoAgenda = $usuario->esEmpleadoAgenda();
         $esAdministrador = $usuario->tienePermiso('sistema.administrar');
 
         $menu = $esCliente ? [
@@ -320,6 +320,10 @@
             document.querySelectorAll('header details[open]').forEach(function (d) {
                 if (!d.contains(e.target)) d.removeAttribute('open');
             });
+        });
+
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) window.location.reload();
         });
     </script>
 

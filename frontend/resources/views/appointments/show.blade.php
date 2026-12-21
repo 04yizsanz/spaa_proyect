@@ -4,6 +4,23 @@
 
 @section('content')
 <x-page-header :title="'Cita #' . $cita->codigo_cita" subtitle="Detalles de la cita" :back="route('citas.index')">
+    @if ($cita->estado === 'pendiente')
+        @can('cambiarEstado', [$cita, 'confirmada'])
+            <form method="POST" action="{{ route('citas.confirmar', $cita->citas_id) }}">
+                @csrf
+                @method('PATCH')
+                <x-button type="submit" variant="success">Confirmar cita</x-button>
+            </form>
+        @endcan
+        @can('cambiarEstado', [$cita, 'rechazada'])
+            <form method="POST" action="{{ route('citas.rechazar', $cita->citas_id) }}"
+                  onsubmit="return confirm('¿Rechazar esta solicitud de cita?')">
+                @csrf
+                @method('PATCH')
+                <x-button type="submit" variant="danger">Rechazar solicitud</x-button>
+            </form>
+        @endcan
+    @endif
     @can('update', $cita)
         <x-button :href="route('citas.edit', $cita->citas_id)" variant="secondary">Reprogramar</x-button>
     @endcan
@@ -27,6 +44,11 @@
             <x-detail label="Duración">{{ $cita->servicio?->duracion_min ?? '—' }} min</x-detail>
             <x-detail label="Precio"><x-money :value="$cita->servicio?->precio ?? 0" /></x-detail>
         </dl>
+        @if (auth()->user()->esCliente() && $cita->estado === 'rechazada')
+            <div class="mt-5 rounded-xl border border-danger/30 bg-danger-soft p-4 text-sm text-danger">
+                Esta solicitud fue rechazada. Puedes revisar otras fechas u horarios para solicitar una nueva cita.
+            </div>
+        @endif
         @if (auth()->user()->esCliente() && $cita->pagosAprobados->isNotEmpty() && in_array($cita->estado, ['pendiente', 'confirmada'], true))
             <div class="mt-5 rounded-xl border border-warning/30 bg-warning-soft p-4 text-sm text-warning">
                 Esta cita tiene un pago aprobado. Para gestionar una cancelación, comunícate directamente con el spa.

@@ -102,8 +102,9 @@ class ClienteWebController extends Controller
         $citasQuery = Cita::with(['servicio', 'empleado'])
             ->where('cliente_id', $registro->cliente_id);
 
-        if ($request->user()->tienePermiso('clientes.ver_asignados')) {
-            $citasQuery->where('empleado_id', $request->user()->empleado?->empleado_id ?? 0);
+        if ($request->user()->esEmpleadoAgenda()) {
+            $citasQuery->where('empleado_id', $request->user()->empleado?->empleado_id ?? 0)
+                ->whereIn('estado', Cita::ESTADOS_VISIBLES_EMPLEADO);
         }
 
         $citas = $citasQuery

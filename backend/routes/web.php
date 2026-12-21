@@ -18,6 +18,7 @@ use App\Http\Controllers\Web\ReporteWebController;
 use App\Http\Controllers\Web\ServicioWebController;
 use App\Http\Controllers\Web\SolicitudCambioWebController;
 use App\Http\Controllers\Web\UsuarioWebController;
+use App\Http\Controllers\Web\VirtualTryOnWebController;
 use App\Models\Cita;
 use Illuminate\Support\Facades\Route;
 
@@ -60,7 +61,11 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 // ── Rutas protegidas ─────────────────────────────────────────────────────────
-Route::middleware(['auth', 'cuenta.activa'])->group(function () {
+Route::middleware([
+    'auth',
+    'cuenta.activa',
+    'cache.headers:private;no_store;must_revalidate;max_age=0',
+])->group(function () {
 
     Route::get('/', [HomeController::class, 'index'])->name('home');
     Route::get('/perfil', [PerfilEmpleadoWebController::class, 'edit'])->name('perfil.edit');
@@ -84,7 +89,13 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
         ->name('favoritos.profesionales.store')->whereNumber('empleado');
     Route::delete('/favoritos/profesionales/{empleado}', [ClienteAreaWebController::class, 'quitarEmpleadoFavorito'])
         ->name('favoritos.profesionales.destroy')->whereNumber('empleado');
-    Route::get('/vista-previa', [ClienteAreaWebController::class, 'vistaPrevia'])->name('vista-previa');
+    Route::get('/vista-previa', [VirtualTryOnWebController::class, 'index'])->name('vista-previa');
+    Route::get('/vista-previa/plantillas', [VirtualTryOnWebController::class, 'plantillas'])
+        ->name('vista-previa.plantillas')->middleware('throttle:30,1');
+    Route::post('/vista-previa/generar', [VirtualTryOnWebController::class, 'generar'])
+        ->name('vista-previa.generar')->middleware('throttle:5,1');
+    Route::get('/vista-previa/tareas/{taskId}', [VirtualTryOnWebController::class, 'estado'])
+        ->name('vista-previa.tareas.estado')->middleware('throttle:60,1');
 
     Route::get('/promociones', [PromocionWebController::class, 'index'])->name('promociones.index');
     Route::get('/admin/promociones', [PromocionWebController::class, 'administrar'])
@@ -111,6 +122,8 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
         Route::get('/{id}/editar', [CitaWebController::class, 'edit'])->name('edit')->whereNumber('id');
         Route::put('/{id}', [CitaWebController::class, 'update'])->name('update')->whereNumber('id');
         Route::patch('/{id}/cancelar', [CitaWebController::class, 'cancelar'])->name('cancelar')->whereNumber('id');
+        Route::patch('/{id}/confirmar', [CitaWebController::class, 'confirmar'])->name('confirmar')->whereNumber('id');
+        Route::patch('/{id}/rechazar', [CitaWebController::class, 'rechazar'])->name('rechazar')->whereNumber('id');
         Route::post('/{id}/calificar', [CitaWebController::class, 'calificar'])->name('calificar')->whereNumber('id');
         Route::patch('/{id}/iniciar-servicio', [CitaWebController::class, 'iniciarServicio'])->name('iniciar-servicio')->whereNumber('id');
         Route::patch('/{id}/completar-servicio', [CitaWebController::class, 'completarServicio'])->name('completar-servicio')->whereNumber('id');

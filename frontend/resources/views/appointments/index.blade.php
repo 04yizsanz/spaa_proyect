@@ -5,7 +5,7 @@
 @section('content')
 @php
     $esCliente = auth()->user()->esCliente();
-    $esEmpleadoAgenda = auth()->user()->tienePermiso('citas.ver_asignadas');
+    $esEmpleadoAgenda = auth()->user()->esEmpleadoAgenda();
 @endphp
 
 <x-page-header :title="$esCliente ? 'Mis citas' : ($esEmpleadoAgenda ? 'Citas asignadas' : 'Agenda de citas')"
@@ -167,6 +167,23 @@
                     <td class="hidden md:table-cell">{{ $cita->empleado ? $cita->empleado->nombre . ' ' . $cita->empleado->apellido : '—' }}</td>
                     <td><x-status-badge :status="$cita->estado" /></td>
                     <td class="text-right whitespace-nowrap">
+                        @if ($cita->estado === 'pendiente')
+                            @can('cambiarEstado', [$cita, 'confirmada'])
+                                <form method="POST" action="{{ route('citas.confirmar', $cita->citas_id) }}" class="inline">
+                                    @csrf
+                                    @method('PATCH')
+                                    <x-button type="submit" variant="success" size="sm">Confirmar cita</x-button>
+                                </form>
+                            @endcan
+                            @can('cambiarEstado', [$cita, 'rechazada'])
+                                <form method="POST" action="{{ route('citas.rechazar', $cita->citas_id) }}" class="inline"
+                                      onsubmit="return confirm('¿Rechazar esta solicitud de cita?')">
+                                    @csrf
+                                    @method('PATCH')
+                                    <x-button type="submit" variant="danger" size="sm">Rechazar</x-button>
+                                </form>
+                            @endcan
+                        @endif
                         @can('update', $cita)
                             <x-button :href="route('citas.edit', $cita->citas_id)" variant="secondary" size="sm">Editar</x-button>
                             @if ($esCliente && $cita->estado === 'pendiente')

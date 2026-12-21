@@ -49,7 +49,7 @@ class SolicitudCambioWebController extends Controller
         $citas = Cita::query()
             ->with(['cliente.usuario', 'servicio'])
             ->where('empleado_id', $empleado->empleado_id)
-            ->where('estado', '!=', 'cancelada')
+            ->whereIn('estado', Cita::ESTADOS_VISIBLES_EMPLEADO)
             ->orderBy('fecha')
             ->orderBy('hora')
             ->get();
@@ -145,7 +145,7 @@ class SolicitudCambioWebController extends Controller
 
     private function empleadoDe(Request $request): Empleado
     {
-        abort_unless($request->user()->tienePermiso('solicitudes.cambio.crear'), 403);
+        abort_unless($request->user()->esEmpleadoAgenda(), 403);
 
         return $request->user()->empleado ?? abort(404, 'No hay una ficha de personal vinculada a esta cuenta.');
     }

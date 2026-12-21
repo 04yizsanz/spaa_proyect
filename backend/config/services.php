@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'perfectcorp' => [
+        'api_key' => env('PERFECTCORP_API_KEY'),
+    ],
+
 ];

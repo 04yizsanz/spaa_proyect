@@ -63,7 +63,7 @@ class HomeController extends Controller
             ]);
         }
 
-        $esEmpleadoAgenda = in_array($usuario->rol?->nombre, ['Estilista', 'Esteticista', 'Manicurista'], true);
+        $esEmpleadoAgenda = $usuario->esEmpleadoAgenda();
 
         if ($esEmpleadoAgenda) {
             $empleado = $usuario->empleado;
@@ -71,8 +71,16 @@ class HomeController extends Controller
             $citasHoy = (clone $citasBase)
                 ->with(['cliente.usuario', 'servicio', 'empleado'])
                 ->whereDate('fecha', $hoy)
-                ->where('estado', '!=', 'cancelada')
+                ->whereNotIn('estado', ['cancelada', 'rechazada'])
                 ->orderBy('hora')
+                ->get();
+            $proximasCitas = (clone $citasBase)
+                ->with(['cliente.usuario', 'servicio'])
+                ->whereDate('fecha', '>', $hoy)
+                ->whereNotIn('estado', ['cancelada', 'rechazada'])
+                ->orderBy('fecha')
+                ->orderBy('hora')
+                ->limit(5)
                 ->get();
 
             $inicioSemana = now()->startOfWeek(Carbon::MONDAY)->startOfDay();
@@ -120,6 +128,7 @@ class HomeController extends Controller
                 'esEmpleadoAgenda' => true,
                 'empleado' => $empleado,
                 'citasHoy' => $citasHoy,
+                'proximasCitas' => $proximasCitas,
                 'indicadores' => $indicadores,
                 'rendimientoSemana' => $rendimientoSemana,
                 'totalSemana' => $rendimientoSemana->sum('cantidad'),
@@ -134,7 +143,7 @@ class HomeController extends Controller
             $finSemana = $inicioSemana->copy()->addDays(6)->endOfDay();
             $citasPorDia = Cita::query()
                 ->whereBetween('fecha', [$inicioSemana->toDateString(), $finSemana->toDateString()])
-                ->where('estado', '!=', 'cancelada')
+                ->whereNotIn('estado', ['cancelada', 'rechazada'])
                 ->selectRaw('fecha, COUNT(*) AS cantidad')
                 ->groupBy('fecha')
                 ->pluck('cantidad', 'fecha');
@@ -149,23 +158,40 @@ class HomeController extends Controller
                 ];
             });
 
-            $periodosIngreso = collect(range(5, 0))->map(function (int $mesesAtras): array {
-                $inicio = now()->startOfMonth()->subMonths($mesesAtras);
+            $inicioMesActual = now()->startOfMonth();
+            $mesesIngreso = collect(range(5, 0))->map(function (int $mesesAtras) use ($inicioMesActual): array {
+                $inicio = $inicioMesActual->copy()->subMonths($mesesAtras);
                 $fin = $inicio->copy()->endOfMonth();
 
                 return [
+                    'inicio' => $inicio,
+                    'fin' => $fin,
                     'etiqueta' => ucfirst($inicio->locale('es')->isoFormat('MMM')),
-                    'monto' => (float) Pago::query()
-                        ->where('estado', 'aprobado')
-                        ->whereBetween('fecha_hora', [$inicio, $fin])
-                        ->sum('monto'),
+                ];
+            });
+            $sumasIngreso = [];
+            $bindingsIngreso = [];
+            foreach ($mesesIngreso as $indice => $periodo) {
+                $sumasIngreso[] = "COALESCE(SUM(CASE WHEN fecha_hora BETWEEN ? AND ? THEN monto ELSE 0 END), 0) AS periodo_{$indice}";
+                $bindingsIngreso[] = $periodo['inicio'];
+                $bindingsIngreso[] = $periodo['fin'];
+            }
+            $ingresosPorMes = Pago::query()
+                ->where('estado', 'aprobado')
+                ->whereBetween('fecha_hora', [$mesesIngreso->first()['inicio'], $mesesIngreso->last()['fin']])
+                ->selectRaw(implode(', ', $sumasIngreso), $bindingsIngreso)
+                ->first();
+            $periodosIngreso = $mesesIngreso->map(function (array $periodo, int $indice) use ($ingresosPorMes): array {
+                return [
+                    'etiqueta' => $periodo['etiqueta'],
+                    'monto' => (float) $ingresosPorMes->{'periodo_'.$indice},
                 ];
             });
 
             $citasHoy = Cita::query()
                 ->with(['cliente.usuario', 'servicio', 'empleado'])
                 ->whereDate('fecha', $hoy)
-                ->where('estado', '!=', 'cancelada')
+                ->whereNotIn('estado', ['cancelada', 'rechazada'])
                 ->orderBy('hora')
                 ->limit(6)
                 ->get();
@@ -183,14 +209,11 @@ class HomeController extends Controller
                 'esEmpleadoAgenda' => false,
                 'esAdministrador' => true,
                 'citasHoy' => $citasHoy,
-                'totalCitasHoy' => Cita::query()->whereDate('fecha', $hoy)->where('estado', '!=', 'cancelada')->count(),
+                'totalCitasHoy' => Cita::query()->whereDate('fecha', $hoy)->whereNotIn('estado', ['cancelada', 'rechazada'])->count(),
                 'clientesActivos' => Cliente::query()
                     ->whereHas('usuario', fn ($query) => $query->where('estado', true))
                     ->count(),
-                'ingresosMes' => (float) Pago::query()
-                    ->where('estado', 'aprobado')
-                    ->whereBetween('fecha_hora', [now()->startOfMonth(), now()->endOfMonth()])
-                    ->sum('monto'),
+                'ingresosMes' => (float) $ingresosPorMes->periodo_5,
                 'pagosPendientes' => Pago::query()->where('estado', 'pendiente')->count(),
                 'productosStockBajo' => Producto::query()
                     ->where('cantidad', '<=', ProductoWebController::STOCK_MINIMO)
@@ -213,7 +236,7 @@ class HomeController extends Controller
 
         // Cada indicador se calcula solo si el rol tiene permiso para verlo.
         $indicadores = [
-            ['etiqueta' => 'Citas hoy', 'valor' => $citasHoy->where('estado', '!=', 'cancelada')->count(), 'ruta' => route('citas.index', ['fecha' => $hoy])],
+            ['etiqueta' => 'Citas hoy', 'valor' => $citasHoy->whereNotIn('estado', ['cancelada', 'rechazada'])->count(), 'ruta' => route('citas.index', ['fecha' => $hoy])],
         ];
 
         if ($usuario->can('viewAny', Cliente::class)) {

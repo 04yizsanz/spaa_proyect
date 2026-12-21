@@ -27,7 +27,7 @@ class StoreCitaRequest extends FormRequest
             'codigo_cita' => ['nullable', 'integer', 'min:1', 'unique:citas,codigo_cita'],
             'fecha' => ['required', 'date', 'after_or_equal:today'],
             'hora' => ['required', 'date_format:H:i'],
-            'estado' => ['nullable', 'in:pendiente,confirmada,completada,cancelada'],
+            'estado' => ['nullable', 'in:pendiente,confirmada,completada,cancelada,rechazada'],
             'cliente_id' => [
                 $gestionaCitas ? 'required' : 'nullable',
                 'integer',

@@ -117,6 +117,43 @@ class PantallasWebTest extends TestCase
         }
     }
 
+    public function test_el_panel_administrativo_muestra_ingresos_aprobados_por_mes(): void
+    {
+        $codigoCita = Cita::firstOrFail()->codigo_cita;
+        $inicioMes = now()->startOfMonth();
+
+        foreach ([
+            [12345, $inicioMes->copy()->addDays(2), 'aprobado'],
+            [23456, $inicioMes->copy()->subMonth()->addDays(2), 'aprobado'],
+            [34567, $inicioMes->copy()->subMonths(6)->addDays(2), 'aprobado'],
+            [45678, $inicioMes->copy()->addDays(3), 'pendiente'],
+        ] as [$monto, $fecha, $estado]) {
+            Pago::create([
+                'codigo_cita' => $codigoCita,
+                'monto' => $monto,
+                'metodo' => 'efectivo',
+                'fecha_hora' => $fecha,
+                'estado' => $estado,
+            ]);
+        }
+
+        $respuesta = $this->actingAs($this->admin)->get('/');
+        $respuesta->assertOk();
+
+        $montosEsperados = collect(range(5, 0))->map(function (int $mesesAtras) use ($inicioMes): float {
+            $inicio = $inicioMes->copy()->subMonths($mesesAtras);
+
+            return (float) Pago::query()
+                ->where('estado', 'aprobado')
+                ->whereBetween('fecha_hora', [$inicio, $inicio->copy()->endOfMonth()])
+                ->sum('monto');
+        });
+
+        $periodosIngreso = collect($respuesta->viewData('periodosIngreso'));
+        $this->assertSame($montosEsperados->all(), $periodosIngreso->pluck('monto')->all());
+        $this->assertSame($montosEsperados->last(), (float) $respuesta->viewData('ingresosMes'));
+    }
+
     public function test_el_administrador_ve_el_inventario_y_puede_asignar_el_rol_manicurista(): void
     {
         $this->actingAs($this->admin);
@@ -231,6 +268,197 @@ class PantallasWebTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_el_administrador_puede_confirmar_citas_pendientes_del_cliente(): void
+    {
+        $cita = Cita::query()->firstOrFail();
+        $cita->update([
+            'cliente_id' => $this->cliente->cliente->cliente_id,
+            'empleado_id' => $this->estilista->empleado->empleado_id,
+            'fecha' => now()->addYears(5)->toDateString(),
+            'hora' => '15:00:00',
+            'estado' => 'pendiente',
+        ]);
+
+        $this->actingAs($this->cliente)
+            ->get('/citas')
+            ->assertOk()
+            ->assertDontSee('Confirmar cita');
+
+        $this->patch("/citas/{$cita->citas_id}/confirmar")->assertForbidden();
+
+        $this->actingAs($this->admin)
+            ->get('/citas')
+            ->assertOk()
+            ->assertSee('Agenda de citas')
+            ->assertSee('Confirmar cita');
+
+        $this->from('/citas')
+            ->patch("/citas/{$cita->citas_id}/confirmar")
+            ->assertRedirect('/citas')
+            ->assertSessionHas('success', 'La cita fue confirmada.');
+
+        $this->assertSame('confirmada', $cita->fresh()->estado);
+
+        $this->actingAs($this->estilista)
+            ->get('/citas')
+            ->assertOk()
+            ->assertSee('Cliente Prueba');
+    }
+
+    public function test_el_administrador_puede_rechazar_y_el_cliente_ve_el_resultado(): void
+    {
+        $cita = Cita::query()->firstOrFail();
+        $cita->update([
+            'cliente_id' => $this->cliente->cliente->cliente_id,
+            'empleado_id' => $this->estilista->empleado->empleado_id,
+            'fecha' => now()->addYears(5)->toDateString(),
+            'hora' => '15:00:00',
+            'estado' => 'pendiente',
+        ]);
+
+        $this->actingAs($this->estilista)
+            ->get('/citas')
+            ->assertOk()
+            ->assertDontSee('Cliente Prueba');
+        $this->get("/citas/{$cita->citas_id}")->assertNotFound();
+
+        $this->actingAs($this->admin)
+            ->get('/citas')
+            ->assertOk()
+            ->assertSee('Rechazar');
+        $this->get("/citas/{$cita->citas_id}")
+            ->assertOk()
+            ->assertSee('Rechazar solicitud');
+
+        $this->patch("/citas/{$cita->citas_id}/rechazar")
+            ->assertRedirect()
+            ->assertSessionHas('success', 'La solicitud de cita fue rechazada.');
+
+        $this->assertSame('rechazada', $cita->fresh()->estado);
+
+        $this->actingAs($this->cliente)
+            ->get('/citas')
+            ->assertOk()
+            ->assertSee('Rechazada');
+        $this->get("/citas/{$cita->citas_id}")
+            ->assertOk()
+            ->assertSee('Esta solicitud fue rechazada.');
+
+        $this->actingAs($this->estilista)
+            ->get('/citas')
+            ->assertOk()
+            ->assertDontSee('Cliente Prueba');
+
+        $this->get("/citas/{$cita->citas_id}")->assertNotFound();
+    }
+
+    public function test_las_solicitudes_pendientes_reservan_horarios_superpuestos_y_rechazadas_liberan_el_horario(): void
+    {
+        $empleadoId = $this->estilista->empleado->empleado_id;
+        $servicio = Servicio::where('activo', true)->firstOrFail();
+        $servicio->update(['duracion_min' => 60]);
+
+        $cita = Cita::query()->firstOrFail();
+        $cita->update([
+            'cliente_id' => $this->otroCliente->cliente->cliente_id,
+            'empleado_id' => $empleadoId,
+            'servicio_id' => $servicio->servicio_id,
+            'fecha' => now()->addYears(5)->toDateString(),
+            'hora' => '15:00:00',
+            'estado' => 'pendiente',
+        ]);
+
+        $solicitud = [
+            'fecha' => $cita->fecha->toDateString(),
+            'hora' => '15:30',
+            'empleado_id' => $empleadoId,
+            'servicio_id' => $servicio->servicio_id,
+        ];
+
+        $this->actingAs($this->cliente)
+            ->from('/citas/nueva')
+            ->post('/citas', $solicitud)
+            ->assertRedirect('/citas/nueva')
+            ->assertSessionHas('error', 'El horario se superpone con otra cita del profesional seleccionado.');
+
+        $cita->update(['estado' => 'rechazada']);
+
+        $this->post('/citas', $solicitud)
+            ->assertRedirect('/citas')
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('citas', [
+            'cliente_id' => $this->cliente->cliente->cliente_id,
+            'empleado_id' => $empleadoId,
+            'fecha' => $cita->fecha->toDateString().' 00:00:00',
+            'hora' => '15:30:00',
+            'estado' => 'pendiente',
+        ]);
+    }
+
+    public function test_el_administrador_puede_cambiar_una_cita_pendiente_desde_el_selector(): void
+    {
+        $cita = Cita::query()->firstOrFail();
+        $cita->update([
+            'cliente_id' => $this->cliente->cliente->cliente_id,
+            'fecha' => now()->addYears(5)->toDateString(),
+            'hora' => '15:00:00',
+            'estado' => 'pendiente',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get("/citas/{$cita->citas_id}/editar")
+            ->assertOk()
+            ->assertSee('<select id="field-estado" name="estado"', false)
+            ->assertSee('value="confirmada"', false)
+            ->assertSee('value="rechazada"', false)
+            ->assertSee('>Confirmada</option>', false);
+
+        $this->from("/citas/{$cita->citas_id}/editar")
+            ->put("/citas/{$cita->citas_id}", [
+                'fecha' => $cita->fecha->toDateString(),
+                'hora' => '15:00',
+                'estado' => 'confirmada',
+                'cliente_id' => $cita->cliente_id,
+                'empleado_id' => $cita->empleado_id,
+                'servicio_id' => $cita->servicio_id,
+            ])
+            ->assertRedirect('/citas')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('confirmada', $cita->fresh()->estado);
+    }
+
+    public function test_el_administrador_conserva_su_perfil_en_agenda_y_directorio_de_clientes(): void
+    {
+        $cita = Cita::query()->firstOrFail();
+        $cita->update([
+            'cliente_id' => $this->cliente->cliente->cliente_id,
+            'fecha' => now()->addYears(5)->toDateString(),
+            'hora' => '15:00:00',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get('/clientes')
+            ->assertOk()
+            ->assertSee('Personas registradas en el spa.')
+            ->assertSee('Documento')
+            ->assertSee('Correo')
+            ->assertDontSee('Clientes con citas asignadas a tu perfil.');
+
+        $this->get("/clientes/{$this->cliente->cliente->cliente_id}")
+            ->assertOk()
+            ->assertSee($this->cliente->email)
+            ->assertSee($cita->servicio->nombre);
+
+        $this->get('/perfil')
+            ->assertOk()
+            ->assertSee('Administrador')
+            ->assertDontSee('Datos de contacto');
+
+        $this->assertSame('Administrador', $this->admin->fresh()->rol->nombre);
+    }
+
     public function test_el_cliente_ve_solo_lo_suyo(): void
     {
         $this->actingAs($this->cliente);
@@ -330,7 +558,7 @@ class PantallasWebTest extends TestCase
         $empleado = Empleado::where('disponibilidad', true)->firstOrFail();
 
         $this->post('/citas', [
-            'fecha' => now()->addDays(2)->toDateString(), 'hora' => '11:00',
+            'fecha' => now()->addYears(5)->toDateString(), 'hora' => '13:00',
             'estado' => 'confirmada',                                   // intento de saltarse la confirmación
             'cliente_id' => $this->otroCliente->cliente->cliente_id,    // intento de agendar a nombre de otro
             'empleado_id' => $empleado->empleado_id,

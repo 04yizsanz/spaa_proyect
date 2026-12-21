@@ -74,6 +74,11 @@ class Usuario extends Authenticatable
         return $this->rol?->nombre === 'Cliente';
     }
 
+    public function esEmpleadoAgenda(): bool
+    {
+        return in_array($this->rol?->nombre, ['Estilista', 'Esteticista', 'Manicurista'], true);
+    }
+
     /**
      * La cuenta puede operar solo si el usuario está activo, tiene un rol,
      * ese rol está activo y está definido en config/permisos.php.
